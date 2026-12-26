@@ -8,6 +8,8 @@ A="/Applications/Movie Date.app"; L="$HOME/Movies/cashed_movies"; sw_vers | tr '
 hdiutil attach -quiet -nobrowse dl/MovieDate-Mac.dmg; ls "/Volumes/Movie Date"; cp -R "/Volumes/Movie Date/Movie Date.app" /Applications/; ok "copies from the disk image" $?
 codesign --verify --deep --strict "$A"; ok "signature is whole" $?
 defaults write com.redouan.moviedate Welcomed -bool true
+mkdir -p "$HOME/Library/Application Support/Google/Chrome"; touch "$HOME/Library/Application Support/Google/Chrome/First Run"
+open -a "Google Chrome" --args --no-first-run --no-default-browser-check --use-mock-keychain about:blank; sleep 8
 open "$A"; up; ok "starts" $?; sleep 5; [ "$(pgrep -f 'Movie Date.app/Contents/MacOS/Movie Date' | wc -l | tr -d ' ')" = 1 ]; ok "one copy running" $?
 pgrep -l "Chrome" | head -1; [ -d "$L/.unfinished" ]; ok "folder in Movies" $?
 curl -s -X POST -H 'x-movie-date: 1' -d '{"us":{"name":"Test","room":"ABCDEFGHJK","partner":"","seat":0}}' http://127.0.0.1:8798/memory >/dev/null
@@ -24,4 +26,5 @@ if [ -f "$P" ]; then launchctl load "$P"; up; ok "starts the way it does at logi
 rm -rf "$A"; cp -R "/Volumes/Movie Date/Movie Date.app" /Applications/; [ -f "$L/Test Film 2026.mkv" ]; ok "replacing the app keeps the movie" $?
 pkill -9 -f 'Movie Date.app/Contents/MacOS/Movie Date'; down; ok "engine stops if the menu bar app dies" $?
 mkdir -p q && cp -R "$A" q/ && xattr -w com.apple.quarantine "0083;00000000;Safari;" "q/Movie Date.app"; spctl -a -vv "q/Movie Date.app" 2>&1 | head -2
+node test/safari.js; ok "page and player work in the Safari engine" $?
 tail -15 "$HOME/.movie-date/log.txt"; echo "failed: $bad"; [ $bad = 0 ]

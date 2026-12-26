@@ -50,4 +50,5 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v5
         with: { name: MovieDate-Mac, path: dl }
+      - run: npm install --no-save playwright && npx playwright install webkit
       - run: test/mac.sh
