@@ -246,6 +246,7 @@ aside.drop{outline:3px dashed var(--hot);outline-offset:-6px}
     <div class="wrap">
       <div id="inv" hidden><p></p><button></button></div>
       <form id="mform"><label for="magnet">Add a movie or show</label><div><input type="text" id="magnet" placeholder="Paste a magnet link" autocomplete="off" spellcheck="false"><button class="main">Open</button></div></form>
+      <div class="items" id="nowbox"></div>
       <nav id="tabs" role="tablist" hidden></nav>
       <section class="panel" id="p-recent"><div class="items" id="recent"></div></section>
       <section class="panel" id="p-later" hidden><div class="items" id="later"></div></section>
@@ -858,14 +859,14 @@ function drawHome() {
     note.onblur = () => histMark(x.k, 'note', note.value.trim());
     el.append(h, make('div', {className:'hist-r'}, mine, them2, note), p, make('div', {className:'act'}, make('button', {className:'main', textContent:'Watch again', onclick:() => open(x.uri, x.i)}), make('button', {className:'quiet icon', ariaLabel:`Remove ${x.title}`, title:'Remove from history', innerHTML:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick:() => histForget(x.k)})));
     return y => { line(h, y.title, y.ep); const si = mySeat(), o = 1 - si; mine.classList.toggle('on', y.heart?.[si] === true); them2.hidden = y.heart?.[o] !== true; if (document.activeElement !== note) note.value = y.note?.[si] || ''; const tn = y.note?.[o]; p.textContent = tn ? `${them.name}: \u201c${tn}\u201d` : (y.heart?.[o] === true ? `${them.name} liked this` : ''); p.hidden = !p.textContent } }); r.set(x); return r });
-  for (const r of cur) r.set();
-  lay($('later'), [...wl, ...later]); lay($('recent'), [...cur, ...old]); lay($('hist'), hist); lay($('saved'), kept);
-  const tabs = [['recent', 'Continue', cur.length + old.length], ['later', 'Watch later', wl.length + later.length], ['hist', 'History', hist.length], ['saved', 'Saved', kept.length]].filter(t => t[2]);
+  lay($('nowbox'), cur); for (const r of cur) r.set();
+  lay($('later'), [...wl, ...later]); lay($('recent'), old); lay($('hist'), hist); lay($('saved'), kept);
+  const tabs = [['recent', 'Continue', old.length], ['later', 'Watch later', wl.length + later.length], ['hist', 'History', hist.length], ['saved', 'Saved', kept.length]].filter(t => t[2]);
   if (!tabs.some(t => t[0] === homeTab)) homeTab = tabs[0] ? tabs[0][0] : 'recent';
   $('tabs').hidden = tabs.length < 2;
   $('tabs').replaceChildren(...tabs.map(([id, lbl, n]) => { const b = make('button', {type:'button', textContent: n > 1 ? `${lbl} \u00b7 ${n}` : lbl, onclick:() => { homeTab = id; drawHome() }}); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === homeTab ? 'true' : 'false'); return b }));
   for (const id of ['recent', 'later', 'hist', 'saved']) $('p-' + id).hidden = id !== homeTab;
-  $('empty').hidden = tabs.length > 0;
+  $('empty').hidden = tabs.length > 0 || cur.length > 0;
 }
 const here1 = () => here(), speedOf = n => n > 1e6 ? `${(n / 1e6).toFixed(1)} MB/s` : `${Math.round(n / 1e3)} KB/s`, eta = s => s < 90 ? ', almost done' : s < 5400 ? `, about ${Math.round(s / 60)} min left` : s < 2e5 ? `, about ${Math.round(s / 3600)} hours left` : '';
 
