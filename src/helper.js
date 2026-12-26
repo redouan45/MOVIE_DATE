@@ -284,6 +284,7 @@ const TRAY = !!process.env.MOVIEDATE_TRAY, REST = +process.env.REST_AFTER || 10;
 function rest(me) { const t = me.t; if (!t || t.destroyed || t.paused || !t.ready) return; if ([...me.plan].some(i => t.files[i].progress < 1)) return; t.pause(); for (const w of [...t.wires]) w.destroy() }
 function awake() { quietFor = 0; for (const me of tors.values()) if (me.t && me.t.paused) { me.t.resume(); me.gap = 15e3; me.looked = 0 } }
 if (TRAY && process.platform !== 'win32') { const boss = process.ppid; setInterval(() => { if (process.ppid !== boss) quit() }, 2000) } // the menu bar app is gone, so stop too
+const seen = new Map(); let front = '';
 let clicked = ''; // a magnet link opened from outside, waiting for the page to pick it up
 if (TRAY) setInterval(() => { if (++quietFor >= REST) for (const me of tors.values()) rest(me) }, +process.env.REST_TICK || 60e3);
 // Useful bytes per second over the last 12 seconds, counted only while there's something to download.
@@ -510,7 +511,10 @@ const server = http.createServer(async (req, res) => {
       s = s.trim(); if (!LINK.test(s)) return end(res, 400); clicked = s; return end(res, 200, { helper: 'movie-date' });
     }
     if (TRAY && !['hello', 'raw', 'sink'].includes(a)) awake();
-    if (a === 'here') return end(res, 200);
+    // Only one page at a time, also across different browsers and our own window: the newest one that asked is in front.
+    if (a === 'here') { if (b) seen.set(b, Date.now()); return end(res, 200, { front }) }
+    if (a === 'gone') { seen.delete(b); return end(res, 200) }
+    if (a === 'claim' && req.method === 'POST' && req.headers['x-movie-date']) { const wait = [...seen].some(([k, t]) => k !== b && Date.now() - t < 5000); seen.clear(); front = b || ''; return end(res, 200, { wait }) }
     if (a === 'hello') return end(res, 200, { helper: 'movie-date', ffmpeg: !!FF });
     if (a === 'stat') { const me = cur, t = me && me.t, f = t && t.ready && t.files[me.sel]; return end(res, 200, t ? { peers: t.numPeers, down: t.downloadSpeed, got: f ? f.progress : 0, used: t.pieceLength ? spare(me) : 0, limit: limit(me), rushed: me.rushed || 0, asked: me.asked || 0, ...(f && +u.searchParams.get('dur') > 0 ? outlook(me, Math.max(0, +u.searchParams.get('at') || 0), Math.max(0, +u.searchParams.get('ahead') || 0), +u.searchParams.get('dur')) : {}) } : { trouble }) }
     if (a === 'looking') { const me = tors.get(b), t = me && me.t; return end(res, 200, { peers: t ? t.numPeers : 0, down: t ? t.downloadSpeed : 0 }) }

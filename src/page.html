@@ -1192,8 +1192,12 @@ function leave() { mem.us = {...mem.us, room:'', partner:''}; keep('us'); flush(
 const tabs = window.BroadcastChannel ? new BroadcastChannel('movie-date') : null; let active = false, taken = null;
 if (tabs) tabs.onmessage = e => {
   if (e.data === 'anyone' && active) tabs.postMessage(going() ? 'busy' : 'yes'); else if (e.data === 'yes' || e.data === 'busy') taken?.(e.data);
-  else if (e.data === 'mine' && active) { active = false; track(); flush(); try { sessionStorage.setItem('moved', 1) } catch {} peer?.destroy(); window.close(); setTimeout(() => location.reload(), 300) }
+  else if (e.data === 'mine') stepBack();
 };
+function stepBack() { if (!active) return; active = false; track(); flush(); try { sessionStorage.setItem('moved', 1) } catch {} peer?.destroy(); window.close(); setTimeout(() => location.reload(), 300) }
+// For the program's own window. goodbye: leave properly before closing, unless a file is still being sent.
+window.goodbye = sure => { if (!sure && [...boxes.values()].some(b => b.state === 'going')) return 'busy'; active = false; if (going()) v.pause(); track(); flush(); peer?.destroy(); return 'ok' };
+window.takeLink = async () => { try { const x = await (await fetch('link', {headers:{'x-movie-date':'1'}})).json(); if (x.uri) window.openMagnet(x.uri) } catch {} };
 // Opened by clicking a magnet link: this tab takes over, unless a movie is playing in the other one.
 const byLink = location.hash === '#link'; if (byLink) { history.replaceState(null, '', location.pathname); try { sessionStorage.removeItem('moved') } catch {} }
 async function alone() {
@@ -1202,12 +1206,13 @@ async function alone() {
   if (byLink && other === 'yes') { tabs.postMessage('mine'); await nap(600) }
   else if (tabs && (moved || other)) {
     $('pair').hidden = false; $('step1').hidden = true; $('pairmsg').hidden = false;
-    await new Promise(ok => $('pairmsg').replaceChildren(other === 'busy' ? 'A movie is playing in another tab.' : 'Movie Date is already open in another tab.', make('button', {type:'button', className:'main', textContent:'Use this tab instead', style:'display:block;margin-top:12px', onclick:ok})));
+    await new Promise(ok => $('pairmsg').replaceChildren(other === 'busy' ? 'A movie is playing in another tab.' : 'Movie Date is already open somewhere else on this device.', make('button', {type:'button', className:'main', textContent:'Use it here instead', style:'display:block;margin-top:12px', onclick:ok})));
     try { sessionStorage.removeItem('moved') } catch {} tabs.postMessage('mine'); await nap(600); $('pair').hidden = $('pairmsg').hidden = true; $('step1').hidden = false;
   }
   active = true;
 }
-setInterval(() => { if (helper) fetch('here').catch(() => {}) }, 30000);
+const stillFront = async () => { try { const x = await (await fetch('here/' + (active ? me : ''))).json(); if (active && x.front && x.front !== me) stepBack() } catch {} };
+setInterval(() => { if (helper) stillFront() }, 2000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && helper) fetch('here').catch(() => {}) });
 (async () => {
   await alone();
@@ -1215,10 +1220,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && he
   try { const x = await (await fetch('hello')).json(); if (x.helper !== 'movie-date') throw 0; helper = x; mem = {...mem, ...await (await fetch('memory')).json()}; cfg = await (await fetch('settings')).json() }
   catch { $('pair').hidden = false; $('step1').hidden = true; $('pairmsg').hidden = false; $('pairmsg').textContent = 'Open the Movie Date program on this device, then use the page it opens.'; return }
   try { took(await (await fetch('ready')).json()) } catch {}
-  if (byLink) try { const x = await (await fetch('link', {headers:{'x-movie-date':'1'}})).json(); if (x.uri) window.openMagnet(x.uri) } catch {}
+  try { if ((await (await fetch('claim/' + me, {method:'POST', headers:{'x-movie-date':'1'}})).json()).wait) await nap(2600) } catch {} // another browser had it open: let it step back first
+  if (byLink) await takeLink();
   if (mem.us?.room && mem.us.name) begin(); else { if (mem.us?.name) $('name').value = mem.us.name; $('pair').hidden = false }
 })();
 addEventListener('beforeunload', () => peer?.destroy());
+addEventListener('pagehide', () => { if (helper) fetch('gone/' + me, {keepalive:true}).catch(() => {}) });
 }
 </script>
 </body>

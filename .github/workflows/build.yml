@@ -21,11 +21,13 @@ jobs:
   windows-test:
     needs: windows
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - run: npm ci
       - uses: actions/download-artifact@v5
         with: { name: MovieDate-Setup, path: dl }
+      - run: npm install --no-save playwright
       - run: test/windows.ps1
         shell: pwsh
   mac:

@@ -5,7 +5,7 @@ ManifestDPIAware true
 !include MUI2.nsh
 !include FileFunc.nsh
 !include LogicLib.nsh
-!define VERSION "2.4"
+!define VERSION "2.5"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Movie Date"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define CLASS "Software\Classes"
@@ -15,7 +15,7 @@ OutFile "${OUT}\MovieDate-Setup.exe"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 InstallDir ""
-VIProductVersion "2.4.0.0"
+VIProductVersion "2.5.0.0"
 VIAddVersionKey "ProductName" "Movie Date"
 VIAddVersionKey "FileDescription" "Movie Date Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -129,6 +129,7 @@ Section "Movie Date" MAIN
   File "${APP}\app\ffmpeg.exe"
   File "${APP}\app\helper.cjs"
   File "${APP}\app\index.html"
+  File "${APP}\app\WebView2Loader.dll"
   SetOutPath "$INSTDIR"
   File "${APP}\Movie Date.exe"
   File "${APP}\README.txt"
@@ -252,6 +253,9 @@ Section "Uninstall"
   Delete "$INSTDIR\app\ffmpeg.exe"
   Delete "$INSTDIR\app\helper.cjs"
   Delete "$INSTDIR\app\index.html"
+  Delete "$INSTDIR\app\WebView2Loader.dll"
+  RMDir /r "$LOCALAPPDATA\Movie Date\Window"
+  RMDir "$LOCALAPPDATA\Movie Date"
   RMDir "$INSTDIR\app"
   Delete "$INSTDIR\Movie Date.exe"
   Delete "$INSTDIR\README.txt"

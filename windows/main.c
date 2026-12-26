@@ -1,6 +1,10 @@
 // Movie Date for Windows: runs the program hidden, and sits next to the clock.
+#ifndef UNICODE
 #define UNICODE
+#endif
+#ifndef _UNICODE
 #define _UNICODE
+#endif
 #define _WIN32_WINNT 0x0A00
 #include <windows.h>
 #include <shellapi.h>
@@ -12,7 +16,7 @@
 #define CLS L"MovieDateTray"
 #define RUNKEY L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define OWNKEY L"Software\\Movie Date"
-enum { WM_TRAY = WM_APP + 1, WM_OPEN, WM_READY, WM_GONE, ID_OPEN = 100, ID_START, ID_QUIT };
+enum { WM_TRAY = WM_APP + 1, WM_OPEN, WM_READY, WM_GONE, ID_OPEN = 100, ID_START, ID_QUIT, ID_BROWSER };
 
 static HWND win; static HANDLE job, proc; static UINT taskbar; static NOTIFYICONDATAW ni;
 static wchar_t dir[MAX_PATH * 2], self[MAX_PATH * 2], logf[MAX_PATH * 2];
@@ -28,8 +32,10 @@ static BOOL ask2(const wchar_t *verb, const wchar_t *path, const char *body) {
   if (r) WinHttpCloseHandle(r); if (c) WinHttpCloseHandle(c); WinHttpCloseHandle(s); return ok;
 }
 static BOOL ask(const wchar_t *verb, const wchar_t *path) { return ask2(verb, path, ""); }
-static void show(void) { ULONGLONG t = GetTickCount64(); if (t - lastOpen < 1500) return; lastOpen = t;
-  BOOL m = link[0] && ask2(L"POST", L"/link", link); link[0] = 0; ShellExecuteW(NULL, L"open", m ? URL L"#link" : URL, NULL, NULL, SW_SHOWNORMAL); }
+static void openBrowser(BOOL withLink) { ULONGLONG t = GetTickCount64(); if (t - lastOpen < 1500) return; lastOpen = t; ShellExecuteW(NULL, L"open", withLink ? URL L"#link" : URL, NULL, NULL, SW_SHOWNORMAL); }
+#include "window.h"
+static BOOL linkWaits; // a link was already handed to the program by a second copy of us
+static void show(void) { BOOL m = linkWaits || (link[0] && ask2(L"POST", L"/link", link)); link[0] = 0; linkWaits = FALSE; openWindow(m); }
 static void openPage(void) { if (ready) show(); else wanted = TRUE; } // opens as soon as it's up
 
 static void tray(DWORD what) {
@@ -74,11 +80,12 @@ static BOOL launch(void) {
 }
 static void leave(void) { // lets the program tidy up, then makes sure nothing is left running
   if (quitting) return; quitting = TRUE; Shell_NotifyIconW(NIM_DELETE, &ni);
+  if (frame) { remember(); run(L"window.goodbye && goodbye(true)", NULL); ShowWindow(frame, SW_HIDE); waitFor(500); shutFrame(); }
   if (proc) { ask(L"POST", L"/quit"); WaitForSingleObject(proc, 4000); } TerminateJobObject(job, 0); PostQuitMessage(0);
 }
 static void menu(void) {
   HMENU m = CreatePopupMenu(); POINT p; GetCursorPos(&p);
-  AppendMenuW(m, MF_STRING, ID_OPEN, L"Open Movie Date"); AppendMenuW(m, MF_STRING | (startsUp() ? MF_CHECKED : 0), ID_START, L"Start with Windows");
+  AppendMenuW(m, MF_STRING, ID_OPEN, L"Open Movie Date"); AppendMenuW(m, MF_STRING, ID_BROWSER, L"Open in browser instead"); AppendMenuW(m, MF_STRING | (startsUp() ? MF_CHECKED : 0), ID_START, L"Start with Windows");
   AppendMenuW(m, MF_SEPARATOR, 0, NULL); AppendMenuW(m, MF_STRING, ID_QUIT, L"Quit"); SetMenuDefaultItem(m, ID_OPEN, FALSE);
   SetForegroundWindow(win); TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, win, NULL); PostMessageW(win, WM_NULL, 0, 0); DestroyMenu(m);
 }
@@ -86,8 +93,9 @@ static LRESULT CALLBACK onMessage(HWND w, UINT m, WPARAM a, LPARAM b) {
   if (m == taskbar && taskbar) { tray(NIM_ADD); return 0; } // the taskbar restarted
   switch (m) {
     case WM_TRAY: if (LOWORD(b) == WM_LBUTTONUP) openPage(); else if (LOWORD(b) == WM_RBUTTONUP) menu(); return 0;
-    case WM_COMMAND: if (LOWORD(a) == ID_OPEN) openPage(); else if (LOWORD(a) == ID_START) setStart(!startsUp()); else if (LOWORD(a) == ID_QUIT) leave(); return 0;
-    case WM_OPEN: openPage(); return 0;
+    case WM_COMMAND: if (LOWORD(a) == ID_OPEN) openPage(); else if (LOWORD(a) == ID_START) setStart(!startsUp()); else if (LOWORD(a) == ID_QUIT) leave();
+      else if (LOWORD(a) == ID_BROWSER && ready) { if (frame) { after = 2; if (!closing) SendMessageW(frame, WM_CLOSE, 0, 0); } else openBrowser(FALSE); } return 0;
+    case WM_OPEN: if (a) linkWaits = TRUE; openPage(); return 0;
     case WM_READY: ready = TRUE; tray(NIM_MODIFY); if (wanted) { wanted = FALSE; show(); }
       if (firstTime()) tell(L"Movie Date stays here", L"It keeps running next to the clock. Right-click it to start it with Windows, or to quit."); return 0;
     case WM_GONE: CloseHandle((HANDLE)b); if (quitting) return 0; proc = NULL; ready = FALSE; tray(NIM_MODIFY);
@@ -115,7 +123,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE q, LPWSTR line, int s) {
   if (had == ERROR_ALREADY_EXISTS) { // already in the tray: just open the page
     HWND o = NULL; for (int i = 0; i < 20 && !(o = FindWindowW(CLS, NULL)); i++) Sleep(100);
     if (o && wcsstr(line, L"--quit") ) { DWORD pid; GetWindowThreadProcessId(o, &pid); HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, pid); PostMessageW(o, WM_CLOSE, 0, 0); if (p) { WaitForSingleObject(p, 15000); CloseHandle(p); } return 0; }
-    if (link[0]) { for (int i = 0; i < 40 && !ask(L"GET", L"/hello"); i++) Sleep(500); show(); return 0; }
+    if (link[0]) { for (int i = 0; i < 40 && !ask(L"GET", L"/hello"); i++) Sleep(500); DWORD pid; if (o && ask2(L"POST", L"/link", link)) { GetWindowThreadProcessId(o, &pid); AllowSetForegroundWindow(pid); PostMessageW(o, WM_OPEN, 1, 0); } return 0; }
     if (o && !quiet) { DWORD pid; GetWindowThreadProcessId(o, &pid); AllowSetForegroundWindow(pid); PostMessageW(o, WM_OPEN, 0, 0); } return 0;
   }
   if (wcsstr(line, L"--quit") && !quiet) return 0;
@@ -130,6 +138,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE q, LPWSTR line, int s) {
   wsprintfW(x, L"%s\\cashed_movies", dir); CreateDirectoryW(x, NULL); SetEnvironmentVariableW(L"MOVIEDATE_LIBRARY", x); lstrcatW(x, L"\\.unfinished"); CreateDirectoryW(x, NULL); SetFileAttributesW(x, FILE_ATTRIBUTE_HIDDEN);
   job = CreateJobObjectW(NULL, NULL); JOBOBJECT_EXTENDED_LIMIT_INFORMATION l = {0}; l.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; SetInformationJobObject(job, JobObjectExtendedLimitInformation, &l, sizeof l);
   WNDCLASSW c = {0}; c.lpfnWndProc = onMessage; c.hInstance = h; c.lpszClassName = CLS; RegisterClassW(&c); taskbar = RegisterWindowMessageW(L"TaskbarCreated");
+  CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
   win = CreateWindowExW(0, CLS, L"Movie Date", 0, 0, 0, 0, 0, NULL, NULL, h, NULL); wanted = !quiet; tray(NIM_ADD);
   if (!launch()) { Shell_NotifyIconW(NIM_DELETE, &ni); return stop(L"Movie Date couldn’t start. Your antivirus may have blocked node.exe in the app folder."); }
   MSG m; while (GetMessageW(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
