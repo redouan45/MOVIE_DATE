@@ -37,7 +37,7 @@ let set = clean((() => { try { return JSON.parse(fs.readFileSync(CONF, 'utf8')) 
 
 // What this device remembers: the two of you, what you watched and where you stopped, and what's downloaded for later.
 const MEM = CONF.replace(/\.json$/, '') + '-memory.json';
-let mem = { us: null, recent: [], marks: {}, plan: [], dl: {}, last: '', lib: {} };
+let mem = { us: null, recent: [], marks: {}, plan: [], watch: [], history: [], prefs: {}, dl: {}, last: '', lib: {} };
 try { mem = { ...mem, ...JSON.parse(fs.readFileSync(MEM, 'utf8')) } } catch {}
 const remember = () => { try { fs.mkdirSync(path.dirname(MEM), { recursive: true }); fs.writeFileSync(MEM + '.new', JSON.stringify(mem)); fs.renameSync(MEM + '.new', MEM) } catch (e) { console.log('Couldn’t save:', e.message) } };
 
@@ -546,7 +546,7 @@ const server = http.createServer(async (req, res) => {
     if ((a === 'memory' || a === 'plan') && req.method === 'POST' && req.headers['x-movie-date']) {
       const parts = []; let n = 0; for await (const c of req) { n += c.length; if (n > 1e6) return end(res, 413); parts.push(c) }
       const x = JSON.parse(Buffer.concat(parts));
-      if (a === 'memory') { for (const k of ['us', 'recent', 'marks', 'plan']) if (x[k] !== undefined) mem[k] = x[k]; remember(); return end(res, 200) }
+      if (a === 'memory') { for (const k of ['us', 'recent', 'marks', 'plan', 'watch', 'history', 'prefs']) if (x[k] !== undefined) mem[k] = x[k]; remember(); return end(res, 200) }
       if (!LINK.test(x.uri) || !Number.isInteger(x.i) || x.i < 0) return end(res, 400, { error: 'That isn’t a magnet link.' });
       await plan(x.uri, x.i, !!x.on, !!x.keep); return end(res, 200, { list: ready(), saved: shelf() });
     }

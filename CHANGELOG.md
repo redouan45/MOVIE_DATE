@@ -2,6 +2,12 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.6 (26 December 2026), Windows, Mac and Android
+- Shared "Watch later" list: paste magnets you both see and pick from next time
+- "History" of what you watched together, with a heart and a one-word note each
+- Every movie reopens the way you left it: your volume, subtitles and audio track
+- Tidier home screen with tabs: Continue, Watch later, History and Saved
+
 ## 2.5 (26 December 2026), Windows
 - Movie Date has its own window, with its own icon on the taskbar. It remembers its size and place
 - Magnet links open in the window that's already open

@@ -73,6 +73,17 @@ progress.full::-webkit-progress-value{background:var(--ok)}progress.full::-moz-p
 .two progress{margin:0}.two span:nth-child(3n){font-variant-numeric:tabular-nums;text-align:end;min-width:38px}
 #inv{background:var(--light);color:#33101a;border-radius:12px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}#inv p{flex:1 1 200px;margin:0;font-weight:600;overflow-wrap:anywhere}#inv button{background:var(--red);color:#fff}
 #empty{margin:0;color:var(--dim);max-width:56ch}
+#tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:-14px}
+#tabs button{flex:0 0 auto;padding:8px 15px;border-radius:999px;border:0;background:var(--up);color:var(--light);font:inherit;font-weight:600;cursor:pointer}
+#tabs button[aria-selected=true]{background:var(--red);color:#fff}
+.panel{display:grid;gap:10px}
+.panel[hidden]{display:none}
+.hist-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:2px}
+.heart{border:0;background:none;cursor:pointer;font-size:19px;line-height:1;padding:2px;color:var(--dim)}
+.heart.on,.heart.them{color:var(--hot)}
+.heart.them{cursor:default;font-size:17px}
+.note{background:var(--light);color:var(--dark);border:0;border-radius:8px;padding:6px 10px;font:inherit;max-width:10rem;flex:1 1 7rem}
+.whose{font-style:italic}
 
 /* one movie or show */
 #infov .wrap{gap:14px;padding-top:26px}
@@ -235,10 +246,12 @@ aside.drop{outline:3px dashed var(--hot);outline-offset:-6px}
     <div class="wrap">
       <div id="inv" hidden><p></p><button></button></div>
       <form id="mform"><label for="magnet">Add a movie or show</label><div><input type="text" id="magnet" placeholder="Paste a magnet link" autocomplete="off" spellcheck="false"><button class="main">Open</button></div></form>
-      <section id="laterv" hidden><h2>For your next date</h2><div class="items" id="later"></div></section>
-      <section id="recentv" hidden><h2>Continue watching</h2><div class="items" id="recent"></div></section>
-      <section id="savedv" hidden><h2>Saved movies</h2><div class="items" id="saved"></div></section>
-      <p id="empty">Paste a magnet link to watch right away, or download it on both devices so it’s ready for tonight. What you’ve been watching will show up here.</p>
+      <nav id="tabs" role="tablist" hidden></nav>
+      <section class="panel" id="p-recent"><div class="items" id="recent"></div></section>
+      <section class="panel" id="p-later" hidden><div class="items" id="later"></div></section>
+      <section class="panel" id="p-hist" hidden><div class="items" id="hist"></div></section>
+      <section class="panel" id="p-saved" hidden><div class="items" id="saved"></div></section>
+      <p id="empty">Paste a magnet link to watch now, or add it to Watch later so it’s ready for tonight. What you watch together shows up here.</p>
     </div>
   </section>
 
@@ -354,7 +367,7 @@ function wire(c, cid, d) {
     if (c !== conn) return;
     clearTimeout(timer); lastSeen = Date.now(); offset = null; samples = [];
     for (let i = 0; i < 6; i++) setTimeout(ping, i * 60);
-    setTimeout(() => { if (c === conn) { sendInfo(true); send({t:'state', s:S}); send({t:'plan', list:mem.plan}); sent = ''; if (ownSubs) sendSubs() } }, 500);
+    setTimeout(() => { if (c === conn) { sendInfo(true); send({t:'state', s:S}); send({t:'plan', list:mem.plan}); send({t:'watch', list:liveWatch()}); send({t:'seen', list:mem.history.map(outHist)}); sent = ''; if (ownSubs) sendSubs() } }, 500);
     status('Connected', true);
   });
   c.on('data', m => { if (c === conn && m && typeof m === 'object') { lastSeen = Date.now(); receive(m) } });
@@ -403,6 +416,8 @@ function receive(m) {
   }
   else if (m.t === 'chat') { const x = str(m.x, 300); typing(false); say(x, ''); bubble(x); unread() }
   else if (m.t === 'plan' && Array.isArray(m.list) && helper) planGot(m.list);
+  else if (m.t === 'watch' && Array.isArray(m.list) && helper) watchGot(m.list);
+  else if (m.t === 'seen' && Array.isArray(m.list) && helper) histGot(m.list);
   else if (m.t === 'prog' && m.p && typeof m.p === 'object') { theirs = new Map(Object.entries(m.p).slice(0, 200).map(([k, n]) => [str(k, 50), Math.max(0, Math.min(100, num(n)))])); drawHome() }
   else if (m.t === 'buf') mate = {ok:!!m.ok, known:!!m.known, wait:num(m.wait), soon:num(m.soon), ahead:num(m.ahead), speed:num(m.speed), at:Date.now()};
   else if (m.t === 'typing') typing(true);
@@ -505,7 +520,7 @@ if (navigator.mediaSession) for (const [k, f] of [['play', () => S.playing || to
 document.addEventListener('visibilitychange', () => { if (!document.hidden && room) { ping(); apply(); if (!conn && peer?.disconnected) enter() } });
 
 /* ---------- what this device remembers (kept by the program, so it survives browser clean-ups) ---------- */
-let mem = {us:null, recent:[], marks:{}, plan:[]}, dirty = new Set(), memT = 0;
+let mem = {us:null, recent:[], marks:{}, plan:[], watch:[], history:[], prefs:{}}, dirty = new Set(), memT = 0;
 function keep(...what) { for (const k of what) dirty.add(k); clearTimeout(memT); memT = setTimeout(flush, 400) }
 function flush() {
   clearTimeout(memT); if (!dirty.size || !helper) return;
@@ -520,7 +535,7 @@ function track() {
   const d = v.duration, end = d - v.currentTime < Math.min(60, d * .05); mem.marks[key(file)] = end ? 'end' : Math.round(v.currentTime);
   const ks = Object.keys(mem.marks); if (ks.length > 600) delete mem.marks[ks[0]];
   if (pack && /^magnet:/.test(pack.uri)) { const f = pack.vids.find(f => f.i === chosen), n = end && upNext(); mem.recent = [{hash:pack.hash, uri:pack.uri, i:chosen, name:f.name, size:f.size, title:pack.title, ep:show() ? label(f) : '', pos:v.currentTime, dur:d, end, next:n ? {i:n.i, ep:label(n)} : null, at:Date.now()}, ...mem.recent.filter(r => r.hash !== pack.hash)].slice(0, 24) }
-  keep('marks', 'recent');
+  histTouch(); keep('marks', 'recent');
 }
 setInterval(() => { if (S.playing) track() }, 5000);
 
@@ -591,12 +606,12 @@ function drawSheet() {
   if (p.vids.length === 1) {
     const f = p.vids[0], at = mark(f), k = f.src, on = inPlan(k);
     $('iload').textContent = `${gb(f.size)}${+at > 30 ? `, you stopped at ${fmt(+at)}` : ''}`;
-    $('ibtns').replaceChildren(make('button', {className:'main', textContent:+at > 30 ? 'Continue watching' : 'Watch now', onclick:() => open(p.uri, f.i)}), make('button', {textContent:on ? 'Remove the download' : 'Download for later', onclick:() => { on ? planDrop(k) : planAdd(p, f); on ? drawSheet() : setView('home') }}));
+    $('ibtns').replaceChildren(make('button', {className:'main', textContent:+at > 30 ? 'Continue watching' : 'Watch now', onclick:() => open(p.uri, f.i)}), make('button', {textContent:on ? 'Remove the download' : 'Download for later', onclick:() => { on ? planDrop(k) : planAdd(p, f); on ? drawSheet() : setView('home') }}), make('button', {className:'quiet', textContent:onWatch(p.hash) ? 'In Watch later ✓' : 'Watch later', onclick:() => { onWatch(p.hash) ? watchDrop(p.hash) : watchAdd(p); drawSheet() }}));
     $('ieps').replaceChildren(); return;
   }
   const next = mem.recent.find(r => r.hash === p.hash), to = next && (next.end ? next.next : {i:next.i, ep:next.ep});
   $('iload').textContent = `${p.vids.length} ${numbered(p) ? 'episodes' : 'videos'}. Tap one to watch it, or the arrow to download it for later.`;
-  $('ibtns').replaceChildren(...(to ? [make('button', {className:'main', textContent:`${next.end ? 'Next' : 'Continue'}: ${to.ep}`, onclick:() => open(p.uri, to.i)})] : []));
+  $('ibtns').replaceChildren(...(to ? [make('button', {className:'main', textContent:`${next.end ? 'Next' : 'Continue'}: ${to.ep}`, onclick:() => open(p.uri, to.i)})] : []), make('button', {className:'quiet', textContent:onWatch(p.hash) ? 'In Watch later ✓' : 'Add to Watch later', onclick:() => { onWatch(p.hash) ? watchDrop(p.hash) : watchAdd(p); drawSheet() }}));
   episodes($('ieps'), p, f => open(p.uri, f.i), true);
 }
 const ARROW = '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>', TICK = '<svg viewBox="0 0 24 24"><path d="M5 13l5 5L19 7"/></svg>';
@@ -670,6 +685,12 @@ async function openTorrent(f) {
   // The audio and subtitle languages you chose last time are used again when this movie has them.
   const us = mem.us || {}, a = info?.audio?.find(a => a.lang && a.lang === us.audio); if (a) torrent.a = a.n;
   const s = us.sub && info?.subs?.filter(s => s.text && s.lang === us.sub).sort((a, b) => a.forced - b.forced)[0]; if (s) { torrent.s = s.n; sub = {kind:'in', id:s.n} }
+  // This exact movie reopens the way you last left it: audio, subtitles and volume.
+  const pr = mem.prefs[pack.hash] || {};
+  if (Number.isInteger(pr.audio) && info?.audio?.some(a => a.n === pr.audio)) torrent.a = pr.audio;
+  if (pr.sub === 'off') { torrent.s = null; sub = {kind:'off', id:0} }
+  else if (Number.isInteger(pr.sub)) { const sm = info?.subs?.find(x => x.n === pr.sub && x.text); if (sm) { torrent.s = pr.sub; sub = {kind:'in', id:pr.sub} } }
+  const pv = pr.vol ?? mem.us?.vol; if (pv != null && isFinite(pv)) { $('vol').value = pv; vol() }
   // In a show, offer only this episode's subtitle files when they can be told apart.
   const stem = f.name.replace(/\.\w+$/, '').toLowerCase(), fits = pack.subs.filter(x => { const p = parse(x); return x.path.toLowerCase().includes(stem) || (f.e !== null && p.e === f.e && (p.s ?? f.s) === f.s) }); torrent.files = fits.length ? fits : pack.subs;
   $('net').hidden = !/^magnet:/.test(pack.uri); load();
@@ -714,7 +735,7 @@ async function dl(x, on, keepIt) {
 }
 function planAdd(p, f) {
   const x = {k:f.src, uri:p.uri, i:f.i, hash:p.hash, title:p.title, ep:show(p) ? label(f) : '', size:f.size, by:me, at:Date.now()};
-  mem.plan = [...mem.plan.filter(y => y.k !== x.k), x]; keep('plan'); send({t:'plan', list:[x]}); dl(x, true); toast(conn?.open ? `Added for both of you` : `${them.name} will see it next time`);
+  mem.plan = [...mem.plan.filter(y => y.k !== x.k), x]; keep('plan'); send({t:'plan', list:[x]}); dl(x, true); homeTab = 'later'; toast(conn?.open ? `Added for both of you` : `${them.name} will see it next time`);
 }
 function planDrop(k) {
   const x = mem.plan.find(y => y.k === k), y = {...x, k, gone:true, at:Date.now()}; mem.plan = [...mem.plan.filter(z => z.k !== k), y].slice(-80); keep('plan'); if (x) send({t:'plan', list:[y]});
@@ -728,7 +749,63 @@ function planGot(list) {
     if (mine && mine.at >= y.at) continue;
     mem.plan = [...mem.plan.filter(z => z.k !== y.k), y]; if (y.gone) { if (local.has(y.k) && pack?.vids.find(f => f.i === chosen)?.src !== y.k) dl(y, false, true) } else if (!mine || mine.gone) { fresh = y; if (mem.us?.auto) dl(y, true) }
   }
-  keep('plan'); if (fresh) toast(`${them.name} added ${fresh.title} for later`); drawHome();
+  keep('plan'); if (fresh) { homeTab = 'later'; toast(`${them.name} added ${fresh.title} for later`) } drawHome();
+}
+
+/* ---------- watch later (a shared list of magnets) and what you've watched together ---------- */
+const mySeat = () => mem.us?.seat ? 1 : 0;
+const liveWatch = () => mem.watch.filter(x => !x.gone);
+const onWatch = h => mem.watch.some(x => !x.gone && x.k === h);
+function watchAdd(p) {
+  const single = p.vids.length === 1, k = p.hash, x = {k, uri:p.uri, title:p.title, single, i:single ? p.vids[0].i : -1, by:me, at:Date.now()};
+  mem.watch = [x, ...mem.watch.filter(y => y.k !== k)].slice(0, 80); keep('watch'); send({t:'watch', list:[x]}); homeTab = 'later';
+  toast(conn?.open ? 'Added to Watch later for both of you' : `${them.name} will see it next time`); drawHome();
+}
+function watchDrop(k) {
+  const x = mem.watch.find(y => y.k === k); if (!x) return; const y = {...x, gone:true, at:Date.now()};
+  mem.watch = [y, ...mem.watch.filter(z => z.k !== k)].slice(0, 80); keep('watch'); send({t:'watch', list:[y]}); drawHome();
+}
+function watchGot(list) {
+  let fresh = null;
+  for (const x of list.slice(0, 80)) {
+    if (!x || !/^[a-f0-9]{40}$/.test(x.k || '') || !/^magnet:\?/.test(x.uri || '') || !x.uri.toLowerCase().includes(x.k)) continue;
+    const y = {k:x.k, uri:str(x.uri, 8e3), title:str(x.title, 120) || 'Movie', single:!!x.single, i:Number.isInteger(x.i) ? x.i : -1, by:str(x.by, 10), at:Math.min(num(x.at), Date.now() + 6e4), gone:!!x.gone};
+    const mine = mem.watch.find(z => z.k === y.k); if (mine && mine.at >= y.at) continue;
+    mem.watch = [y, ...mem.watch.filter(z => z.k !== y.k)].slice(0, 80); if (!y.gone && (!mine || mine.gone)) fresh = y;
+  }
+  keep('watch'); if (fresh) { homeTab = 'later'; toast(`${them.name} added ${fresh.title} to Watch later`) } if (view === 'home') drawHome();
+}
+const openWatch = x => x.single ? open(x.uri, x.i) : look(x.uri);
+const outHist = x => ({k:x.k, uri:x.uri, title:x.title, ep:x.ep, at:x.at, gone:x.gone, heart:x.heart, note:x.note});
+function histTouch() {
+  if (!pack || !/^magnet:\?/.test(pack.uri)) return;
+  const f = pack.vids.find(x => x.i === chosen); if (!f) return;
+  const k = pack.hash + '-' + chosen, ex = mem.history.find(h => h.k === k), ep = pack.vids.length > 1 ? label(f) : '';
+  if (ex) { if (ex.gone) return; ex.at = Date.now() }
+  else { const y = {k, uri:pack.uri, i:chosen, hash:pack.hash, title:pack.title, ep, at:Date.now(), heart:{}, note:{}}; mem.history = [y, ...mem.history].slice(0, 100); send({t:'seen', list:[outHist(y)]}) }
+  keep('history');
+}
+function histMark(k, kind, val) {
+  const s = mySeat(), x = mem.history.find(h => h.k === k); if (!x) return;
+  x[kind] = {...x[kind], [s]:val}; keep('history'); send({t:'seen', list:[outHist(x)]}); drawHome();
+}
+function histForget(k) { const x = mem.history.find(h => h.k === k); if (!x) return; x.gone = true; x.at = Date.now(); keep('history'); send({t:'seen', list:[outHist(x)]}); drawHome() }
+function histGot(list) {
+  const o = 1 - mySeat();
+  for (const x of list.slice(0, 100)) {
+    if (!x || !/^[a-f0-9]{40}-\d{1,5}$/.test(x.k || '') || !/^magnet:\?/.test(x.uri || '')) continue;
+    const field = (src, w) => (src && (w === 'heart' ? src[o] === true : typeof src[o] === 'string')) ? {[o]:w === 'heart' ? true : str(src[o], 24)} : {};
+    const y = {k:x.k, uri:str(x.uri, 8e3), i:+x.k.slice(41), hash:x.k.slice(0, 40), title:str(x.title, 120) || 'Movie', ep:str(x.ep, 120), at:Math.min(num(x.at), Date.now() + 6e4), gone:!!x.gone, heart:field(x.heart, 'heart'), note:field(x.note, 'note')};
+    const mine = mem.history.find(h => h.k === y.k);
+    if (!mine) mem.history = [y, ...mem.history].slice(0, 100);
+    else { mine.gone = mine.gone || y.gone; mine.at = Math.max(mine.at, y.at); mine.title = mine.title || y.title; mine.ep = mine.ep || y.ep; mine.heart = {...mine.heart, ...y.heart}; mine.note = {...mine.note, ...y.note} }
+  }
+  keep('history'); if (view === 'home') drawHome();
+}
+function savePref(k, val) {
+  if (!pack) return; const h = pack.hash; mem.prefs = {...mem.prefs, [h]:{...mem.prefs[h], [k]:val}};
+  const ks = Object.keys(mem.prefs); if (ks.length > 400) delete mem.prefs[ks[0]];
+  if (k === 'vol') mem.us = {...mem.us, vol:val}; keep('prefs', ...(k === 'vol' ? ['us'] : []));
 }
 function took(d) {
   shelf = d.saved || [];
@@ -744,6 +821,7 @@ const rows = new Map();
 function row(box, id, shape, build) { let r = rows.get(id); if (!r || r.shape !== shape) { const el = make('div', {className:'item'}), set = build(el); r?.el.replaceWith(el); rows.set(id, r = {el, set, shape}) } return r }
 function lay(box, list) { const els = list.map(r => r.el); if (els.length !== box.childElementCount || els.some((e, i) => box.children[i] !== e)) box.replaceChildren(...els) }
 const line = (h, title, ep) => { h.textContent = ep ? `${title}: ${ep}` : title; h.dir = 'auto' };
+let homeTab = 'recent';
 function drawHome() {
   if (view !== 'home') return; const here = !!conn?.open;
   const seat = mem.us?.seat ? 2 : 1, other = 3 - seat; $('w' + seat).classList.add('here'); $('w' + other).classList.toggle('here', here); $('n' + seat).textContent = myName.slice(0, 9); $('n' + other).textContent = them.known ? them.name.slice(0, 9) : '';
@@ -769,8 +847,25 @@ function drawHome() {
     const h = make('h3'), p = make('p'), f = parse({name:x.name, path:x.path}), nm = tidy((x.many ? x.title : x.name.replace(/\.\w+$/, '')) || '') || x.name; line(h, x.many ? nm.replace(/[ (]*\bS\d{1,2}\b.*$/i, '') || nm : nm, x.many ? label(f) : ''); p.textContent = gb(x.size);
     el.append(h, p, make('div', {className:'act'}, make('button', {className:'main', textContent:'Watch', onclick:() => open(x.uri, x.i)}), make('button', {textContent:'Delete', onclick:e => { const b = e.target; if (b.dataset.sure) { if (pack?.vids.find(f => f.i === chosen)?.src === x.k) { track(); if (going()) commit(false, here()); stopTorrent(); pack = null; chosen = -1; ready = false; sendInfo() } shelf = shelf.filter(y => y.k !== x.k); return dl(x, false) } b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Delete' }, 4000) }})));
     return () => {} }); return r });
-  lay($('saved'), kept); $('savedv').hidden = !kept.length;
-  for (const r of cur) r.set(); lay($('later'), later); lay($('recent'), [...cur, ...old]); $('laterv').hidden = !later.length; $('recentv').hidden = !cur.length && !old.length; $('empty').hidden = !!(later.length || kept.length || cur.length || old.length);
+  const wl = liveWatch().filter(x => !plan.some(p => p.hash === x.k)).sort((a, b) => b.at - a.at).map(x => { const r = row($('later'), 'w' + x.k, x.single + x.title, el => {
+    const h = make('h3'); el.append(h, make('p', {textContent: x.single ? 'Ready when you are' : 'Pick an episode'}), make('div', {className:'act'}, make('button', {className:'main', textContent:'Watch', onclick:() => openWatch(x)}), make('button', {className:'quiet icon', ariaLabel:`Remove ${x.title}`, title:'Remove for both of you', innerHTML:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick:() => watchDrop(x.k)})));
+    line(h, x.title, ''); return () => {} }); return r });
+  const hist = mem.history.filter(h => !h.gone).sort((a, b) => b.at - a.at).slice(0, 40).map(x => { const r = row($('hist'), 'h' + x.k, 'hist', el => {
+    const h = make('h3'), p = make('p', {className:'whose'}), mine = make('button', {className:'heart', textContent:'\u2665'}), them2 = make('span', {className:'heart them', textContent:'\u2665', hidden:true}), note = make('input', {className:'note', maxLength:16, placeholder:'add a note'});
+    mine.setAttribute('aria-label', 'I liked this'); note.setAttribute('aria-label', 'Your one-word note');
+    mine.onclick = () => histMark(x.k, 'heart', !(mem.history.find(h => h.k === x.k)?.heart[mySeat()]));
+    note.oninput = () => { clearTimeout(note._t); note._t = setTimeout(() => histMark(x.k, 'note', note.value.trim()), 600) };
+    note.onblur = () => histMark(x.k, 'note', note.value.trim());
+    el.append(h, make('div', {className:'hist-r'}, mine, them2, note), p, make('div', {className:'act'}, make('button', {className:'main', textContent:'Watch again', onclick:() => open(x.uri, x.i)}), make('button', {className:'quiet icon', ariaLabel:`Remove ${x.title}`, title:'Remove from history', innerHTML:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick:() => histForget(x.k)})));
+    return y => { line(h, y.title, y.ep); const si = mySeat(), o = 1 - si; mine.classList.toggle('on', y.heart?.[si] === true); them2.hidden = y.heart?.[o] !== true; if (document.activeElement !== note) note.value = y.note?.[si] || ''; const tn = y.note?.[o]; p.textContent = tn ? `${them.name}: \u201c${tn}\u201d` : (y.heart?.[o] === true ? `${them.name} liked this` : ''); p.hidden = !p.textContent } }); r.set(x); return r });
+  for (const r of cur) r.set();
+  lay($('later'), [...wl, ...later]); lay($('recent'), [...cur, ...old]); lay($('hist'), hist); lay($('saved'), kept);
+  const tabs = [['recent', 'Continue', cur.length + old.length], ['later', 'Watch later', wl.length + later.length], ['hist', 'History', hist.length], ['saved', 'Saved', kept.length]].filter(t => t[2]);
+  if (!tabs.some(t => t[0] === homeTab)) homeTab = tabs[0] ? tabs[0][0] : 'recent';
+  $('tabs').hidden = tabs.length < 2;
+  $('tabs').replaceChildren(...tabs.map(([id, lbl, n]) => { const b = make('button', {type:'button', textContent: n > 1 ? `${lbl} \u00b7 ${n}` : lbl, onclick:() => { homeTab = id; drawHome() }}); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === homeTab ? 'true' : 'false'); return b }));
+  for (const id of ['recent', 'later', 'hist', 'saved']) $('p-' + id).hidden = id !== homeTab;
+  $('empty').hidden = tabs.length > 0;
 }
 const here1 = () => here(), speedOf = n => n > 1e6 ? `${(n / 1e6).toFixed(1)} MB/s` : `${Math.round(n / 1e3)} KB/s`, eta = s => s < 90 ? ', almost done' : s < 5400 ? `, about ${Math.round(s / 60)} min left` : s < 2e5 ? `, about ${Math.round(s / 3600)} hours left` : '';
 
@@ -902,7 +997,7 @@ function drawTracks() {
   const box = $('ccp'), t = torrent, i = t?.info, opts = (list) => make('div', {className:'opts'}, ...list.map(([x, on, f, off]) => { const b = make('button', {textContent:x, onclick:f, disabled:!!off, dir:'auto'}); b.setAttribute('aria-pressed', on); return b })), top = box.scrollTop;
   const inside = (i?.subs || []).filter(s => s.text), pics = (i?.subs || []).length - inside.length, is = (k, id) => sub.kind === k && sub.id === id;
   box.replaceChildren(head('Subtitles', box),
-    opts([['Off', sub.kind === 'off', () => { clearSubs(); if (t) { t.s = null } remind('sub', ''); drawTracks() }],
+    opts([['Off', sub.kind === 'off', () => { clearSubs(); if (t) { t.s = null } remind('sub', ''); savePref('sub', 'off'); drawTracks() }],
       ...(sub.kind === 'them' ? [[`Shared by ${them.name}`, true, () => {}]] : []),
       ...inside.map(s => [[lang(s.lang) || `Subtitles ${s.n + 1}`, s.title && s.title.toLowerCase() !== lang(s.lang).toLowerCase() ? s.title : '', s.forced ? 'only foreign parts' : ''].filter(Boolean).join(', '), is('in', s.n), () => inner(s)]),
       ...(t?.files || []).map(s => [s.name, is('tor', s.i), () => fromTorrent(s)]),
@@ -911,14 +1006,14 @@ function drawTracks() {
     ...(pics && !inside.length ? [make('p', {textContent:'The subtitles inside this movie are pictures, which can’t be shown here.'})] : []),
     ...(sub.kind !== 'off' ? [make('div', {className:'step'}, make('span', {textContent:`Timing: ${subOff > 0 ? '+' : ''}${subOff.toFixed(1)}s`}), make('button', {textContent:'Earlier', onclick:() => shift(-.5)}), make('button', {textContent:'Later', onclick:() => shift(.5)}))] : []),
     make('div', {className:'step'}, make('span', {textContent:'Size'}), ...[['Small', .8], ['Medium', 1], ['Large', 1.35]].map(([x, n]) => { const b = make('button', {textContent:x, onclick:() => { remind('big', n); size1(); drawTracks() }}); if ((mem.us?.big || 1) === n) b.className = 'main'; return b })),
-    ...(i?.audio?.length > 1 ? [make('h3', {textContent:'Audio'}), opts(i.audio.map(a => [lang(a.lang) || `Audio ${a.n + 1}`, t.a === a.n, () => { t.a = a.n; remind('audio', a.lang); drawTracks(); run(v.currentTime, true) }]))] : []));
+    ...(i?.audio?.length > 1 ? [make('h3', {textContent:'Audio'}), opts(i.audio.map(a => [lang(a.lang) || `Audio ${a.n + 1}`, t.a === a.n, () => { t.a = a.n; remind('audio', a.lang); savePref('audio', a.n); drawTracks(); run(v.currentTime, true) }]))] : []));
   box.scrollTop = top;
 }
 const remind = (k, x) => { mem.us = {...mem.us, [k]:x}; keep('us') }, size1 = () => stage.style.setProperty('--sub', mem.us?.big || 1);
 function shift(d) { subOff += d; if (!$('ccp').hidden) drawTracks() }
 // Built-in subtitles arrive with the video as it's loaded, so nothing extra has to be downloaded.
 function inner(s) {
-  clearSubs(); sub = {kind:'in', id:s.n}; ownSubs = true; torrent.s = s.n; if (s.lang) remind('sub', s.lang);
+  clearSubs(); sub = {kind:'in', id:s.n}; ownSubs = true; torrent.s = s.n; if (s.lang) remind('sub', s.lang); savePref('sub', s.n);
   if (torrent.direct) { loading('Turning on subtitles…'); torrent.direct = false; openMse() } else run(v.currentTime); drawTracks();
 }
 async function listen(k, signal, mine) {
@@ -1129,7 +1224,7 @@ $('emo').onclick = e => { const b = btn(e); if (!b) return; if (b.dataset.big) r
 const VOL = 'M4 9v6h4l5 5V4L8 9z', on = VOL + 'M15 8.5a4 4 0 0 1 0 7zM15 3.5v2a7 7 0 0 1 0 13v2a9 9 0 0 0 0-17z', off = VOL + 'M15.5 8.5l6 6-1.4 1.4-6-6zM20 8.500l1.4 1.400-6 6-1.400-1.400z';
 function vol() { const m = $('mute').dataset.m === '1'; v.volume = +$('vol').value; v.muted = m; $('micon').setAttribute('d', m ? off : on); $('mute').setAttribute('aria-label', m ? 'Unmute' : 'Mute') }
 $('mute').onclick = () => { $('mute').dataset.m = $('mute').dataset.m === '1' ? '' : '1'; vol() };
-$('vol').oninput = () => { $('mute').dataset.m = ''; vol() }; vol();
+$('vol').oninput = () => { $('mute').dataset.m = ''; vol(); savePref('vol', +$('vol').value) }; vol();
 $('full').onclick = () => {
   if (document.fullscreenElement) return document.exitFullscreen();
   if (stage.requestFullscreen) stage.requestFullscreen().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
