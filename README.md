@@ -6,9 +6,10 @@ Watch movies in sync from two homes, with chat and reactions over the picture. M
 
 | Version | Latest | Notes |
 | --- | --- | --- |
-| Windows | 2.3 | Runs from the tray, keeps finished movies in `cashed_movies` |
+| Windows | 2.4 | Installer. Runs from the tray, keeps finished movies in `cashed_movies` |
 | Android | 2.1 | |
-| Mac and Linux | 2.1 | Not tested on a real Mac yet |
+| Mac | 2.4 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
+| Linux | 2.1 | |
 
 Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -18,15 +19,23 @@ Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md
 - `src/page.html`: everything you see. The two pages talk directly to each other over WebRTC (PeerJS introduces them).
 - `windows/`: the tray program, Movie Date.exe
 - `android/`: the Android app
-- `mac-linux/`: the starter script
+- `mac/`: the Mac menu bar app
+- `mac-linux/`: the older starter script
+- `test/`: installs and uses the app on real Windows and Mac machines
 
 ## Building
+
+Every upload is built and tested on GitHub's own Windows and Mac machines. Open the newest run under **Actions** to download `MovieDate-Setup` and `MovieDate-Mac`.
 
 Needs Node.js. `npm install`, then `npm run build` makes `dist/helper.cjs` and `dist/index.html`, which every version uses.
 
 **Windows:** `windows/build.sh` (needs mingw-w64). Put these in `vendor/` first: `node.exe` (Node 24) and `ffmpeg.exe` (6.1.1).
 
-**Mac and Linux:** `mac-linux/build.sh`. Users install Node.js and ffmpeg themselves.
+Then `windows/setup.sh` (needs NSIS) makes the installer.
+
+**Mac:** `mac/build.sh`, on a Mac. Put Intel builds of Node 20 and ffmpeg 6.1.1 in `vendor/` first, as `node-mac` and `ffmpeg-mac`.
+
+**Linux:** `mac-linux/build.sh`. Users install Node.js and ffmpeg themselves.
 
 **Android:** `android/build.sh` (needs the Android build tools with platform 23, clang and lld). Put these in `vendor/` first:
 

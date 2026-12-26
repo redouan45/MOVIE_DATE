@@ -2,6 +2,11 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.4 (26 December 2026), Windows and Mac
+- Windows: one installer, MovieDate-Setup.exe, with shortcuts, simple updates and an uninstaller
+- Mac: a real app in the menu bar, with everything the Windows version has. Node.js and ffmpeg are included
+- Clicking a magnet link can open it in Movie Date
+
 ## 2.3 (26 December 2026), Windows
 - Finished movies are kept as normal files in `cashed_movies`, next to Movie Date.exe
 - "Saved movies" on the home screen, with Watch and Delete

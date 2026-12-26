@@ -1,6 +1,6 @@
 {
   "name": "movie-date",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "description": "Watch movies in sync, just the two of us",
   "scripts": { "build": "node build.js" },

@@ -1,18 +1,19 @@
 MOVIE DATE by Redouan
 
 START
-1. If an older Movie Date is open, close its black window first.
-2. Extract the whole folder to where you want to keep it. Do not run it from inside the zip.
-3. Open "Movie Date.exe". Your browser opens by itself. Use Chrome or Edge.
-   If Windows shows "Windows protected your PC", choose "More info", then "Run anyway".
-4. First time only: one of you taps "Make our room" and sends the code. The other enters it once.
+Open Movie Date from the Start menu. Your browser opens by itself. Use Chrome or Edge.
+First time only: one of you taps "Make our room" and sends the code. The other enters it once.
 
 NEXT TO THE CLOCK
 Movie Date keeps running there after you close the browser. If you don't see it, click the small arrow.
 Click it to open Movie Date. Right-click it for "Start with Windows" and "Quit".
 10 minutes after you close the page it stops sharing, and only finishes your downloads for later.
-To move the folder, choose "Quit" first.
-To update, choose "Quit", then extract the new version over the old folder. Don't delete the old folder: your movies are in it.
+To update, open the new MovieDate-Setup.exe. It closes Movie Date and keeps your movies, room and history.
+To remove it, use Windows Settings > Apps. It asks before deleting your movies.
+
+MAGNET LINKS
+If you ticked "Open magnet links in Movie Date" and they still open in another app, go to
+Windows Settings > Apps > Default apps, search for "magnet" and choose Movie Date.
 
 YOUR MOVIES
 Finished movies are kept as normal files in the cashed_movies folder, next to Movie Date.exe. Any player can open them.
