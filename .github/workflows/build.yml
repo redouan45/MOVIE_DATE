@@ -1,0 +1,13 @@
+name: Build and test
+on: { push: { branches: [installers, main] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    strategy: { matrix: { os: [macos-15-intel, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: node -v
+      - run: echo hi > a.txt
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with: { name: "probe-${{ matrix.os }}", path: a.txt }
