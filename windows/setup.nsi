@@ -24,11 +24,14 @@ VIAddVersionKey "LegalCopyright" "Redouan"
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
 !define MUI_ABORTWARNING
+!define MUI_WELCOMEFINISHPAGE_BITMAP "side.bmp"
+Var Target ; the folder checkFolder settled on. The folder page overwrites $INSTDIR itself.
 !define MUI_DIRECTORYPAGE_TEXT_TOP "Choose where to keep Movie Date. Your movies are saved here too, in a folder called cashed_movies, so pick a drive with space. If you already have Movie Date, choose its folder to update it."
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE checkFolder
 !insertmacro MUI_PAGE_DIRECTORY
 !define MUI_COMPONENTSPAGE_NODESC
 !insertmacro MUI_PAGE_COMPONENTS
+!define MUI_PAGE_CUSTOMFUNCTION_PRE useFolder
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Movie Date is ready"
 !define MUI_FINISHPAGE_TEXT "It lives next to the clock. Click its icon to open it, or right-click it to quit."
@@ -109,6 +112,12 @@ Function checkFolder
   ${EndIf}
   FileClose $R0
   Delete "$INSTDIR\.check"
+  StrCpy $Target $INSTDIR
+FunctionEnd
+Function useFolder
+  ${If} $Target != ""
+    StrCpy $INSTDIR $Target
+  ${EndIf}
 FunctionEnd
 
 Section "Movie Date" MAIN
