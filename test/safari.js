@@ -2,6 +2,7 @@
 const { webkit } = require('playwright'), { spawn } = require('child_process'), os = require('os'), A = '/Applications/Movie Date.app/Contents/';
 const nap = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
+  if (process.argv[2] === 'link') { const g = await (await webkit.launch()).newPage(); g.on('pageerror', e => console.log('page error', e.message)); await g.goto('http://localhost:8798/#link'); await nap(200000); return process.exit() }
   const p = spawn(A + 'MacOS/node', [A + 'Resources/app/helper.cjs'], { env: { ...process.env, NO_OPEN: '1', PORT: '8798', MOVIEDATE_FFMPEG: A + 'MacOS/ffmpeg', MOVIEDATE_LIBRARY: os.homedir() + '/Movies/cashed_movies' }, stdio: 'ignore' }); await nap(3000);
   const b = await webkit.launch(), g = await b.newPage(); g.on('pageerror', e => console.log('page error', e.message)); await g.goto('http://localhost:8798/'); let good = 1;
   try {

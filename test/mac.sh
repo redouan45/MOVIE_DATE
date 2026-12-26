@@ -8,20 +8,19 @@ A="/Applications/Movie Date.app"; L="$HOME/Movies/cashed_movies"; sw_vers | tr '
 hdiutil attach -quiet -nobrowse dl/MovieDate-Mac.dmg; ls "/Volumes/Movie Date"; cp -R "/Volumes/Movie Date/Movie Date.app" /Applications/; ok "copies from the disk image" $?
 codesign --verify --deep --strict "$A"; ok "signature is whole" $?
 defaults write com.redouan.moviedate Welcomed -bool true
-mkdir -p "$HOME/Library/Application Support/Google/Chrome"; touch "$HOME/Library/Application Support/Google/Chrome/First Run"
-open -a "Google Chrome" --args --no-first-run --no-default-browser-check --use-mock-keychain about:blank; sleep 8
 open "$A"; up; ok "starts" $?; sleep 5; [ "$(pgrep -f 'Movie Date.app/Contents/MacOS/Movie Date' | wc -l | tr -d ' ')" = 1 ]; ok "one copy running" $?
 pgrep -l "Chrome" | head -1; [ -d "$L/.unfinished" ]; ok "folder in Movies" $?
 curl -s -X POST -H 'x-movie-date: 1' -d '{"us":{"name":"Test","room":"ABCDEFGHJK","partner":"","seat":0}}' http://127.0.0.1:8798/memory >/dev/null
 MAGNET_OUT=$PWD/link.txt WAIT_FOR_LINK=1 node test/engine.js "$A/Contents/MacOS/ffmpeg" "$L" keep > engine.txt & J=$!
 for i in $(seq 60); do [ -s link.txt ] && break; sleep 1; done; sleep 2; open -b com.redouan.moviedate "$(cat link.txt)"; ok "takes a magnet link" $?
-sleep 15; pgrep -lf 'Google Chrome$|Safari$' | head -3; echo "tabs: $(osascript -e 'tell application "Google Chrome" to get {URL, title} of tabs of windows' 2>&1 | head -c 600)"; echo "still waiting for a page: $(curl -s -H 'x-movie-date: 1' http://127.0.0.1:8798/link | head -c 200)"
-wait $J; ok "engine test" $?; cat engine.txt
+sleep 3; pgrep -x "Google Chrome" >/dev/null; ok "opens Chrome by itself" $?
+node test/safari.js link & K=$! # Chrome hangs on GitHub's Macs, so the page is opened in Safari's engine
+wait $J; ok "engine test" $?; kill $K 2>/dev/null; cat engine.txt
 osascript -e 'tell application "System Events" to tell process "Movie Date" to get name of every menu item of menu 1 of menu bar item 1 of menu bar 1' 2>&1 | head -2
 osascript -e 'tell application "System Events" to tell process "Movie Date"' -e 'click menu bar item 1 of menu bar 1' -e 'delay 1' -e 'click menu item "Open at Login" of menu 1 of menu bar item 1 of menu bar 1' -e 'end tell' ; sleep 1
 P="$HOME/Library/LaunchAgents/com.redouan.moviedate.plist"; [ -f "$P" ] && plutil -lint "$P"; ok "open at login" $?
 pkill -9 -f 'Contents/MacOS/node.*helper.cjs'; sleep 4; up; ok "restarts the engine after a crash" $?
-osascript -e 'tell application "Movie Date" to quit'; down; ok "quits cleanly" $?; sleep 2; ! pgrep -f 'Movie Date.app/Contents/MacOS/Movie Date' >/dev/null; ok "nothing left running" $?
+osascript -e 'with timeout of 20 seconds' -e 'tell application "Movie Date" to quit' -e 'end timeout'; down; ok "quits cleanly" $?; sleep 2; ! pgrep -f 'Movie Date.app/Contents/MacOS/Movie Date' >/dev/null; ok "nothing left running" $?
 if [ -f "$P" ]; then launchctl load "$P"; up; ok "starts the way it does at login" $?; open "$A"; sleep 3; [ "$(pgrep -f 'Movie Date.app/Contents/MacOS/Movie Date' | wc -l | tr -d ' ')" = 1 ]; ok "opening it again doesn't start a second one" $?; fi
 rm -rf "$A"; cp -R "/Volumes/Movie Date/Movie Date.app" /Applications/; [ -f "$L/Test Film 2026.mkv" ]; ok "replacing the app keeps the movie" $?
 pkill -9 -f 'Movie Date.app/Contents/MacOS/Movie Date'; down; ok "engine stops if the menu bar app dies" $?
