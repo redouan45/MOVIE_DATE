@@ -13,6 +13,17 @@ const FF = [process.env.MOVIEDATE_FFMPEG || bundled, 'ffmpeg', '/opt/homebrew/bi
 const VIDEO = /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|wmv|mpg|mpeg)$/i, SUB = /\.(srt|vtt)$/i;
 const TYPES = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska' };
 
+// Extra places to ask who is sharing a movie, added to every link. From github.com/ngosang/trackerslist (best list, October 2026).
+const TRACKERS = process.env.MOVIEDATE_TRACKERS !== undefined ? process.env.MOVIEDATE_TRACKERS.split(',').filter(Boolean) : ['udp://tracker.opentrackr.org:1337', 'udp://open.stealth.si:80', 'udp://tracker.torrent.eu.org:451', 'udp://open.demonii.com:1337', 'udp://explodie.org:6969', 'udp://tracker.dler.org:6969', 'udp://tracker2.dler.org:80', 'udp://tracker-udp.gbitt.info:80', 'udp://tracker.bittor.pw:1337', 'http://tracker.qu.ax:6969', 'http://tracker.renfei.net:8080', 'http://tracker.dler.com:6969'].map(x => x + '/announce');
+
+// The engine must never ask again for a block that has already arrived from someone else (see rush).
+Piece.prototype.reserve = function () {
+  if (!this.init()) return -1;
+  while (this._cancellations.length) { const i = this._cancellations.pop(); if (!this._buffer[i]) return i }
+  while (this._reservations < this._chunks) { const i = this._reservations++; if (!this._buffer[i]) return i }
+  return -1;
+};
+
 // ---------- settings, kept on this device
 const PHONE = process.platform === 'android', MB = 1e6;
 const DEFAULTS = { cache: 0, keep: 0, buffer: 45, cushion: 6, conns: 55, down: 0, up: 250, size: PHONE ? 720 : 1080, speed: PHONE ? 'ultrafast' : 'veryfast', always: 0 };
@@ -62,19 +73,21 @@ function norm(magnet) {
 }
 function add(magnet) {
   const { hash, uri } = norm(magnet), had = tors.get(hash); if (had) { had.born = Date.now(); return had.meta }
-  const me = { hash, uri, have: new Map(), pins: new Set(), readers: new Set(), linger: null, plan: new Set((mem.dl[hash] || { files: [] }).files), on: new Set(), born: Date.now() };
+  const me = { hash, uri, have: new Map(), pins: new Set(), readers: new Set(), linger: null, plan: new Set((mem.dl[hash] || { files: [] }).files), on: new Set(), born: Date.now(), lost: 0, tries: [], looked: Date.now(), gap: 15e3, ahead: 0, told: 0, rate: 0, twice: new Set() };
   tors.set(hash, me); trouble = '';
   me.meta = (async () => { await gone.get(hash); return new Promise((ok, no) => {
       const saved = path.join(DIR, hash, 'info.torrent'); let from = uri;
       try { from = fs.readFileSync(saved) } catch {}
-      const t = me.t = client.add(from, { path: DIR, store: Store, storeCacheSlots: 0 });
+      const t = me.t = client.add(from, { path: DIR, store: Store, storeCacheSlots: 0, ...(Buffer.isBuffer(from) && from.includes('7:privatei1e') ? {} : { announce: TRACKERS }) });
       const mark = t._markVerified, fail = e => { clearTimeout(timer); if (tors.get(hash) === me) tors.delete(hash); if (cur === me) cur = null; no(e) };
       t._markVerified = i => { mark.call(t, i); me.have.set(i, ++tick); for (const r of me.readers) r.wake(); trim(me) };
       // Others stop sending to anyone who seems to have everything. Once parts can be deleted, only announce up to half.
       t.on('wire', w => { const have = w.have.bind(w); w.told = me.have.size; w.have = i => { if (limit(me) && w.told > t.pieces.length / 2) return; w.told++; have(i) } });
+      // A block that rush asked for twice is cancelled on the other side once it's here. (Cancelling any others only wastes what's already on its way.)
+      t.on('wire', w => w.on('piece', (i, at) => { w.sent = Date.now(); if (me.twice.delete(i + ':' + at)) for (const o of t.wires) if (o !== w) { const q = o.requests.find(q => q.piece === i && q.offset === at); if (q) o.cancel(i, at, q.length) } }));
       const check = t._checkDone;
       t._checkDone = () => { check.call(t); return !t.destroyed && (t.done = t._hasAllPieces()) }; // finished means all of it, not just the part in view
-      const timer = setTimeout(() => { t.destroy(); fail(Error('Nobody is sharing this right now, or your network blocks torrents.')) }, 90e3);
+      const timer = setTimeout(() => { t.destroy(); fail(Error('Nobody is sharing this right now, or your network blocks torrents.')) }, 180e3);
       t.on('ready', () => {
         clearTimeout(timer);
         t.deselect(0, t.pieces.length - 1, false); // only fetch the files we want
@@ -140,7 +153,7 @@ function drop(me, i) {
   const t = me.t, n = t.pieces.length;
   t.bitfield.set(i, false); t.pieces[i] = new Piece(i === n - 1 ? t.lastPieceLength : t.pieceLength); t._reservations[i] = [];
   for (const f of t.files) if (i >= f._startPiece && i <= f._endPiece) f.done = false;
-  me.have.delete(i); t.store.store.del(i);
+  me.lost += t.pieceLength; me.have.delete(i); t.store.store.del(i);
 }
 // With a cache limit, keep what's just been watched, what's coming up, and the file's index. The rest goes, oldest first.
 function trim(me, all) {
@@ -153,6 +166,60 @@ function trim(me, all) {
   for (const [i] of old) { if (used <= goal * .97) break; drop(me, i); used -= t.pieceLength }
   if (old.length) { t.done = false; for (const w of [...t.wires]) if (w.told > t.pieces.length * .9) w.destroy() } // they think we're complete: reconnect
 }
+
+// ---------- finding people, speed, and what's needed next
+const FEW = 8, wanting = t => !t.ready || t._selections.length > 0;
+// While few people are found, ask everyone again: after 15 seconds, then less and less often, down to every 2 minutes.
+setInterval(() => {
+  const now = Date.now();
+  for (const me of tors.values()) {
+    const t = me.t; if (!t || t.destroyed || !t.discovery || !wanting(t)) continue;
+    if (t.numPeers >= FEW) { me.gap = 15e3; me.looked = now; continue }
+    if (now - me.looked < me.gap) continue;
+    me.looked = now; me.gap = Math.min(me.gap * 2, 120e3); me.asked = (me.asked || 0) + 1;
+    try { if (t.discovery.tracker) t.discovery.tracker.update(); if (t.discovery.dht) t.discovery._dhtAnnounce() } catch (e) { console.log('Searching:', e.message) }
+  }
+}, 3000);
+// Useful bytes per second over the last 12 seconds, counted only while there's something to download.
+setInterval(() => {
+  const me = cur, t = me && me.t; if (!t || !t.ready || t.destroyed) return;
+  const n = t.downloaded + me.lost, d = n - (me.sum ?? n); me.sum = n;
+  if (wanting(t) && (me.tries.length || d > 0 || t.numPeers)) { me.tries.push(Math.max(0, d)); if (me.tries.length > 12) me.tries.shift() }
+}, 1000);
+const pace = me => me.tries.length < 5 ? null : me.tries.reduce((a, b) => a + b, 0) / me.tries.length;
+// How long to wait at this speed so the rest never has to stop. "wait" is for the whole movie, "soon" for the next 10 minutes.
+function outlook(me, at, ahead, dur) {
+  const t = me.t, f = t.files[me.sel], size = t.pieceLength, rate = f.length / dur, real = pace(me), D = Math.max(1, (real || 0) * .85), far = limit(me) ? pieces(me, .7) : Infinity;
+  me.ahead = ahead; me.told = Date.now(); me.rate = rate;
+  const from = f.offset + Math.min(f.length - 1, (at + ahead) * rate), first = Math.floor(from / size); let missing = 0, wait = 0, soon = 0;
+  for (let p = first; p <= f._endPiece; p++) if (t.pieces[p] && !t.bitfield.get(p)) {
+    if (p - first > far) break; // a limited cache can't hold more than this
+    missing += t.pieces[p].missing; const due = ahead + Math.max(0, p * size - from) / rate, w = missing / D - due; if (w > wait) wait = w; if (due < 600 && w > soon) soon = w;
+  }
+  return { known: real !== null || !missing, wait: Math.min(1e6, wait), soon: Math.min(1e6, soon), speed: real || 0, rate, small: !!limit(me) && missing > 0 && real !== null && real * .85 < rate };
+}
+// When playback is about to run out, blocks stuck with slow people are also asked from faster ones. The first copy wins.
+const BLOCK = Piece.BLOCK_LENGTH;
+setInterval(() => {
+  const me = cur, t = me && me.t; if (!t || !t.ready || t.destroyed || t.wires.length < 2 || process.env.NO_RUSH) return;
+  // Asking twice costs some download, so be generous only when there's speed to spare. Otherwise only step in for someone who has stopped sending.
+  const room = (pace(me) || 0) > me.rate * 1.5; if (Date.now() - me.told < 5000 && me.ahead > (room ? 15 : 10)) return;
+  const now = Date.now(), quiet = w => w.requests.length > 0 && now - Math.max(w.sent || 0, w.requests[0].since || now) > (room ? 1200 : 4000), slow = w => quiet(w) ? 1 : 1 / Math.max(1, w.downloadSpeed()), todo = new Set(); let left = 48;
+  for (const r of me.readers) if (r.video && !r.done) for (let p = r.p, n = Math.max(1, Math.min(4, Math.ceil(me.rate * 8 / t.pieceLength))); p <= r.last && p < r.p + n; p++) if (t.pieces[p] && !t.bitfield.get(p)) todo.add(p);
+  if (!todo.size) return;
+  const held = new Map(); // block -> who has been asked, and when it should arrive
+  for (const w of t.wires) w.requests.forEach((q, k) => { q.since = q.since || now; if (!todo.has(q.piece)) return; const id = q.piece + ':' + q.offset / BLOCK, h = held.get(id) || { who: [], eta: Infinity, age: Infinity }; h.who.push(w); h.eta = Math.min(h.eta, (k + 1) * BLOCK * slow(w)); h.age = Math.min(h.age, (now - q.since) / 1000); held.set(id, h) });
+  for (const p of todo) {
+    const piece = t.pieces[p]; if (!piece || !piece._buffer) continue;
+    for (let b = 0; b < piece._chunks && left; b++) {
+      const h = held.get(p + ':' + b); if (!h || piece._buffer[b] || h.who.length > (room ? 2 : 1) || !(h.age > .7 && h.eta > (room ? 1.5 : 4) || room && h.age > 4)) continue;
+      let best = null, eta = room && h.age > 4 ? 4 : h.eta / 2;
+      for (const w of t.wires) { if (w.peerChoking || w.destroyed || w.type === 'webSeed' || h.who.includes(w) || !w.peerPieces.get(p)) continue; const e = (w.requests.length + 1) * BLOCK * slow(w); if (e < eta) { eta = e; best = w } }
+      if (!best) continue;
+      piece._cancellations.push(b); if (t._request(best, p, false)) { left--; me.twice.add(p + ':' + b * BLOCK); me.rushed = (me.rushed || 0) + 1 } else { const i = piece._cancellations.lastIndexOf(b); if (i >= 0) piece._cancellations.splice(i, 1) }
+    }
+  }
+}, 250);
 
 // Files are named "torrent id - number".
 const find = k => { const m = /^([a-f0-9]{40})-(\d+)$/.exec(k || ''), me = m && tors.get(m[1]), f = me && me.t && me.t.ready && me.t.files[+m[2]]; return f ? { me, f, i: +m[2] } : null };
@@ -330,7 +397,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (a === '') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return fs.createReadStream(PAGE).pipe(res) }
     if (a === 'hello') return end(res, 200, { helper: 'movie-date', ffmpeg: !!FF });
-    if (a === 'stat') { const me = cur, t = me && me.t, f = t && t.ready && t.files[me.sel]; return end(res, 200, t ? { peers: t.numPeers, down: t.downloadSpeed, got: f ? f.progress : 0, used: t.pieceLength ? spare(me) : 0, limit: limit(me) } : { trouble }) }
+    if (a === 'stat') { const me = cur, t = me && me.t, f = t && t.ready && t.files[me.sel]; return end(res, 200, t ? { peers: t.numPeers, down: t.downloadSpeed, got: f ? f.progress : 0, used: t.pieceLength ? spare(me) : 0, limit: limit(me), rushed: me.rushed || 0, asked: me.asked || 0, ...(f && +u.searchParams.get('dur') > 0 ? outlook(me, Math.max(0, +u.searchParams.get('at') || 0), Math.max(0, +u.searchParams.get('ahead') || 0), +u.searchParams.get('dur')) : {}) } : { trouble }) }
     if (a === 'looking') { const me = tors.get(b), t = me && me.t; return end(res, 200, { peers: t ? t.numPeers : 0, down: t ? t.downloadSpeed : 0 }) }
     if (a === 'ready') return end(res, 200, { list: ready(), trouble });
     if (a === 'memory' && req.method === 'GET') return end(res, 200, mem);

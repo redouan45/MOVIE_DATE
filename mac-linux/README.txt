@@ -11,6 +11,10 @@ Paste a magnet link, then choose "Watch now" or "Download for later".
 Downloads for later carry on while the small black window is open, even if you close the browser page.
 Subtitles and audio are under the subtitles button in the player.
 
+IF THE INTERNET IS SLOW
+Before you press play, the app says "Safe to start now" or how long to wait. You can always play anyway.
+If one side runs out, both pause once and load enough to carry on. This takes 5 minutes at most.
+
 SHORTCUTS WHILE WATCHING
 Enter to type, 1-8 for reactions, Shift+1-8 for a big one, Space to pause, F for full screen.
 

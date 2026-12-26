@@ -94,6 +94,7 @@ progress.full::-webkit-progress-value{background:var(--ok)}progress.full::-moz-p
 #big{position:absolute;inset:0;margin:auto;width:fit-content;height:fit-content;display:grid;justify-items:center;gap:10px;background:none;padding:12px;max-width:80%}
 #big i{display:grid;place-items:center;width:92px;height:92px;border-radius:50%;background:var(--hot);color:#2a0509;box-shadow:0 4px 30px #000a}#big:hover i{background:#ff7a78}#big svg{width:46px;height:46px;fill:currentColor;translate:4px}
 #big span{font-size:15px;font-weight:600;background:#1b0a10e0;border-radius:10px;padding:5px 13px}
+#big span small{display:block;font-size:13px;font-weight:400;color:var(--light)}#big span small:empty{display:none}
 #next,#tap{position:absolute;inset:0;margin:auto;width:max-content;max-width:80%;height:fit-content;min-height:60px;padding:10px 24px;font-size:18px;overflow-wrap:anywhere;z-index:1}
 #toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:max(24px,env(safe-area-inset-bottom));max-width:min(90%,520px);box-shadow:0 4px 24px #0009;background:var(--light);color:#33101a;font-weight:600;padding:9px 16px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;overflow-wrap:anywhere;z-index:9}
 #toast.on{opacity:1}#app[data-view=watch]~#toast,#app.chat~#toast{bottom:auto;top:max(66px,calc(env(safe-area-inset-top) + 60px))}#stage:fullscreen #toast{position:absolute;bottom:auto;top:14px}
@@ -164,7 +165,7 @@ aside.drop{outline:3px dashed var(--hot);outline-offset:-6px}
  #app[data-view=watch]:not(.solo) .pop{position:fixed;inset:auto 0 0;width:100%;max-height:72dvh;border-radius:16px 16px 0 0;padding-bottom:max(18px,env(safe-area-inset-bottom));z-index:6}
  #clock{font-size:13px}
  #app[data-view=watch]:not(.solo) #sub{bottom:86px}#app[data-view=watch]:not(.solo) .idle #sub{bottom:12px}
- #big i{width:72px;height:72px}#big svg{width:36px;height:36px}#app[data-view=watch]:not(.solo) #big{bottom:60px}
+ #big i{width:72px;height:72px}#big svg{width:36px;height:36px}#app[data-view=watch]:not(.solo) #big{bottom:64px;padding:4px;gap:6px;max-width:94%}#app[data-view=watch]:not(.solo) #big i{width:54px;height:54px}#app[data-view=watch]:not(.solo) #big svg{width:27px;height:27px}
 }
 @media(max-height:480px) and (orientation:landscape){
  #app[data-view=watch]:not(.solo){grid-template:auto minmax(0,1fr)/minmax(0,1fr) 260px}#app[data-view=watch] #top{padding-block:2px}
@@ -248,7 +249,7 @@ aside.drop{outline:3px dashed var(--hot);outline-offset:-6px}
     <video id="v" playsinline preload="auto"></video>
     <div id="sub" dir="auto"></div>
     <div id="bubs" aria-hidden="true"></div>
-    <button id="big" hidden><i><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></i><span id="bigt"></span></button>
+    <button id="big" hidden><i><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></i><span><b id="bigt"></b><small id="bigs"></small></span></button>
     <div id="wait"><h2 id="wtitle"></h2><p id="load" role="status"></p><button id="stop">Back to home</button></div>
     <button class="main" id="next" hidden></button>
     <button class="main" id="tap" hidden>Tap to start</button>
@@ -402,6 +403,7 @@ function receive(m) {
   else if (m.t === 'chat') { const x = str(m.x, 300); typing(false); say(x, ''); bubble(x); unread() }
   else if (m.t === 'plan' && Array.isArray(m.list) && helper) planGot(m.list);
   else if (m.t === 'prog' && m.p && typeof m.p === 'object') { theirs = new Map(Object.entries(m.p).slice(0, 200).map(([k, n]) => [str(k, 50), Math.max(0, Math.min(100, num(n)))])); drawHome() }
+  else if (m.t === 'buf') mate = {ok:!!m.ok, known:!!m.known, wait:num(m.wait), soon:num(m.soon), ahead:num(m.ahead), speed:num(m.speed), at:Date.now()};
   else if (m.t === 'typing') typing(true);
   else if (m.t === 'seat') { remind('seat', m.x ? 1 : 0); drawHome() }
   else if (/^f(ile|get|ack|stop)$/.test(m.t) && helper) fileMessage(m);
@@ -410,6 +412,31 @@ function receive(m) {
   else if (m.t === 'full') { const c = conn; conn = null; c?.close(); peer?.destroy(); peer = null; status('Movie Date is open on another device. Close it there.'); later(12000) }
 }
 const sendInfo = hello => send({t:'info', hello, name:myName, label:pack && chosen >= 0 ? titled() : '', files:!!helper, magnet: pack ? {uri:pack.uri, i:chosen, n:turn.n, by:turn.by} : null, file: file && ready ? {name:file.name, dur:v.duration} : null});
+
+/* ---------- how ready each side is ---------- */
+// wait: seconds to wait now so the rest of the movie never stops. soon: the same for the next 10 minutes. ahead: seconds already in the player.
+const NONE = {ok:false, known:false, wait:0, soon:0, ahead:0, speed:0, at:0};
+let mine = NONE, mate = NONE, told = false;
+const fresh = x => x.ok && Date.now() - x.at < 7000;
+// The slower of the two decides, because you watch together.
+function both() {
+  const a = fresh(mine) ? mine : null, b = conn?.open && same() && them.file && fresh(mate) ? mate : null, l = [a, b].filter(Boolean);
+  if (!l.length) return null;
+  const w = l.reduce((x, y) => y.wait > x.wait ? y : x);
+  return {known:l.every(x => x.known), wait:w.wait, soon:Math.max(...l.map(x => x.soon)), speed:w.speed, small:w === a && a.small, who:w === a ? 'Your' : `${them.name}’s`, two:l.length > 1};
+}
+const span = s => s < 50 ? `${Math.max(10, Math.ceil(s / 10) * 10)} seconds` : s < 90 ? '1 minute' : s < 5400 ? `${Math.ceil(s / 60)} minutes` : `${(s / 3600).toFixed(1)} hours`;
+function verdict() {
+  const x = both(); if (!x) return '';
+  if (x.wait > 1e5 && x.known) return `${x.who} side isn’t receiving anything. Still looking.`;
+  if (!x.known) return 'Checking your speed…';
+  const go = here() > 1 ? 'carry on' : 'start';
+  if (x.small) return `It may pause. Set Cache size to “Whole movie” in Settings.`;
+  if (x.wait <= 8) { if (told) { told = false; if (!going()) toast(`Safe to ${go} now`) } return `Safe to ${go} now` }
+  if (x.wait > 30) told = true;
+  const why = x.two ? ` ${x.who} side is slower.` : '';
+  return x.wait > 5400 ? `Too slow to watch now. Needs about ${span(x.wait)} of downloading first.` : `Wait about ${span(x.wait)} to avoid pauses.${why}`;
+}
 
 /* ---------- sync ---------- */
 const dur = () => !ready ? (them.file?.dur || 0) : (v.duration || 0);
@@ -421,7 +448,8 @@ function commit(playing, pos, why, hold) {
   S = {playing, pos:Math.max(0, pos), at:Date.now() + (playing ? 350 : 0), rev:S.rev + 1, by:me, hold:!!hold};
   send({t:'state', s:S, why}); apply();
 }
-let startT = 0, jumped = 0, slow = 0, held = 0, heldAt = 0;
+let startT = 0, jumped = 0, slow = 0, held = 0, heldAt = 0, goneOn = 0, again = 0, whole = false, best = 0, bestAt = 0;
+const LONGEST = 300; // never hold the movie longer than this, in seconds
 function apply() {
   clearTimeout(startT); v.playbackRate = 1;
   if (ready) {
@@ -441,12 +469,16 @@ const ahead = () => { for (let i = 0; i < v.buffered.length; i++) if (v.buffered
 setInterval(() => {
   // If one side runs out of downloaded video, both wait, then both carry on.
   if (held && (held !== S.rev || !ready)) held = 0;
-  // Browsers sometimes stop loading ahead while paused, so after a few seconds a smaller cushion is enough.
-  const want = Math.min(cfg.cushion, cfg.buffer - 5), been = (Date.now() - heldAt) / 1000;
-  const cushion = been > Math.max(10, want * 3) ? .5 : been > Math.max(4, want > 6 ? want * 1.5 : 4) ? Math.min(2, want) : want;
-  if (held && v.readyState >= 3 && !v.seeking && (ahead() > cushion || v.currentTime + ahead() > v.duration - 1)) { held = 0; commit(true, v.currentTime) }
+  if (held) {
+    // Wait for the slower side too, and load enough that it shouldn't stop again: the rest of the movie if that's quick, otherwise the next 10 minutes.
+    const been = (Date.now() - heldAt) / 1000, x = both(), need = !x ? 0 : !x.known ? (been < 8 ? 9 : 0) : whole ? x.wait : x.soon, enough = need <= 1 || been > LONGEST;
+    // Stopping again soon after the last time asks for more each time. Browsers sometimes stop loading ahead while paused, so settle for less if nothing more comes.
+    const want = Math.min(cfg.cushion * 2 ** again, cfg.buffer - 5), a = ahead(); if (a > best + .3) { best = a; bestAt = Date.now() }
+    const still = (Date.now() - Math.max(bestAt, heldAt)) / 1000, cushion = still > 10 ? .5 : still > 5 ? Math.min(2, want) : want, other = conn?.open && same() && fresh(mate) && them.file ? mate.ahead : 99;
+    if (enough && v.readyState >= 3 && !v.seeking && (a > cushion || v.currentTime + a > v.duration - 1) && (other > 2 || been > 30)) { held = 0; goneOn = Date.now(); commit(true, v.currentTime) }
+  }
   if (S.playing && ready && !v.paused && Date.now() > S.at && v.readyState < 3 && !v.ended) {
-    if (++slow >= 4) { slow = 0; commit(false, v.currentTime, 'is buffering, hold on', true); held = S.rev; heldAt = Date.now(); toast('Buffering, you’ll both carry on in a moment') }
+    if (++slow >= 4) { slow = 0; commit(false, v.currentTime, 'is buffering, hold on', true); held = S.rev; heldAt = Date.now(); again = heldAt - goneOn < 120000 ? Math.min(3, again + 1) : 0; best = 0; bestAt = heldAt; const x = both(); whole = !!x && x.known && x.wait <= LONGEST; shareReady() }
     return;
   }
   slow = 0;
@@ -524,8 +556,11 @@ function showMode() {
   const inv = invite(); $('inv').hidden = !inv || w;
   if (inv) { $('inv').firstChild.textContent = them.label ? `${them.name} opened “${them.label}”` : `${them.name} is opening something to watch`; $('inv').lastChild.textContent = 'Watch together' }
   const alone = !conn?.open, waitFor = !alone && !(same() && them.file);
-  $('big').hidden = !(ready && w && !going() && $('next').hidden && $('epp').hidden && $('ccp').hidden && $('tap').hidden);
-  $('bigt').textContent = alone ? `${them.name} isn’t here. You can still watch.` : waitFor ? `${them.name} is still loading it` : here() > 1 ? `${fmt(here())}, ${them.name} is ready` : `${them.name} is ready`;
+  const hold = !S.playing && S.hold;
+  $('big').hidden = !(ready && w && !S.playing && $('next').hidden && $('epp').hidden && $('ccp').hidden && $('tap').hidden);
+  const x = both(), left = x && x.known ? Math.min(LONGEST, x.wait <= LONGEST ? x.wait : x.soon) : 0;
+  $('bigs').textContent = hold ? `${left > 8 ? `${x.wait > LONGEST ? 'Up to' : 'About'} ${span(left)}, so it stops less. ` : ''}Tap to play anyway.` : verdict();
+  $('bigt').textContent = hold ? (S.by === me && !(x?.two && x.who !== 'Your') ? 'Loading more of the movie' : `Loading more for ${them.name}`) : alone ? `${them.name} isn’t here. You can still watch.` : waitFor ? `${them.name} is still loading it` : here() > 1 ? `${fmt(here())}, ${them.name} is ready` : `${them.name} is ready`;
   paint();
 }
 $('big').onclick = () => toggle();
@@ -837,12 +872,15 @@ v.addEventListener('seeking', () => { if (torrent && !torrent.direct && sb) { cl
 setInterval(async () => {
   if (!helper || view !== 'watch' || (!torrent && !busy) || /^movie-file/.test(pack?.uri || '') || copying) return;
   try {
-    const x = await (await fetch('stat')).json(); if (x.peers === undefined) { if (busy && pack === null) loading('Looking for people sharing this…'); if (x.trouble && torrent) { note(x.trouble); $('net').hidden = true } return }
+    const on = ready && v.duration > 0, x = await (await fetch('stat' + (on ? `?at=${v.currentTime.toFixed(1)}&ahead=${ahead().toFixed(1)}&dur=${v.duration.toFixed(1)}` : ''))).json(); report(on ? x : null); if (x.peers === undefined) { if (busy && pack === null) loading('Looking for people sharing this…'); if (x.trouble && torrent) { note(x.trouble); $('net').hidden = true } return }
     const t = `${x.peers} ${x.peers === 1 ? 'person' : 'people'} sharing, ${(x.down / 1e6).toFixed(1)} MB/s`;
     $('net').textContent = x.limit ? `${gb(x.used)} of ${gb(x.limit)} used, ${t}` : x.got >= 1 ? 'Downloaded' : `${Math.floor(x.got * 100)}% downloaded, ${t}`;
+    if (x.got < 1 && ready && conn?.open && same() && fresh(mate)) $('net').textContent += `. ${them.name} has ${Math.round(mate.ahead)} sec loaded`;
     if (busy && torrent) loading(x.peers ? `Getting the movie: ${t}` : 'Looking for people sharing this movie…');
   } catch {}
 }, 1500);
+function report(x) { mine = x && x.wait !== undefined ? {ok:true, known:x.known, wait:x.wait, soon:x.soon, small:x.small, ahead:ahead(), speed:x.speed, at:Date.now()} : NONE; shareReady() }
+function shareReady() { send({t:'buf', ok:mine.ok, known:mine.known, wait:mine.wait, soon:mine.soon, ahead:ready ? ahead() : 0, speed:mine.speed}) }
 
 /* ---------- subtitles and audio ---------- */
 let cues = [], subOff = 0, subText = '', ownSubs = false, sub = {kind:'off', id:0}, seenCue = new Set();
