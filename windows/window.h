@@ -26,6 +26,9 @@ HANDLER(onFail, 0x79e0aea4, 0x990b, 0x42d9, {0xaa, 0x1d, 0x0f, 0xcc, 0x2e, 0x5b,
 static HWND frame; static void *env, *ctl, *web; static BOOL full, closing, noWindow, frameLink, isLoaded; static int after; // after: what to open once the window has closed (1 window, 2 browser)
 static WINDOWPLACEMENT before; static ULONGLONG lastCrash;
 static void openWindow(BOOL withLink); static void openBrowser(BOOL withLink);
+static void note(const char *what, HRESULT hr) { // one line in log.txt, so a problem can be found later
+  char x[200]; int n = wsprintfA(x, "Window: %s (%08lx)\r\n", what, (unsigned long)hr); DWORD d; HANDLE f = CreateFileW(logf, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL); if (f != INVALID_HANDLE_VALUE) { WriteFile(f, x, n, &d, NULL); CloseHandle(f); }
+}
 
 static void fit(void) { if (!ctl || !frame) return; RECT r; GetClientRect(frame, &r); CALL(ctl, CTL_BOUNDS, (void *, RECT), r); }
 static void run(const wchar_t *js, void *then) { if (web) CALL(web, WEB_RUN, (void *, const wchar_t *, void *), js, then); }
@@ -49,15 +52,17 @@ static void remember(void) { // size and place, for next time
   if (!RegCreateKeyExW(HKEY_CURRENT_USER, OWNKEY, 0, NULL, 0, KEY_SET_VALUE, NULL, &k, NULL)) { RegSetValueExW(k, L"Window", 0, REG_BINARY, (BYTE *)&p, sizeof p); RegCloseKey(k); }
 }
 static HRESULT onEnvFn(void *hr, void *e) {
-  if (!frame) return S_OK; if (FAILED((HRESULT)(LONG_PTR)hr) || !e) { giveUp(); return S_OK; }
+  if (!frame) return S_OK; if (FAILED((HRESULT)(LONG_PTR)hr) || !e) note("web engine didn't start", (HRESULT)(LONG_PTR)hr);
+  if (FAILED((HRESULT)(LONG_PTR)hr) || !e) { giveUp(); return S_OK; }
   env = e; HOLD(env); if (FAILED(CALL(env, ENV_CONTROLLER, (void *, HWND, void *), frame, &onCtl))) giveUp(); return S_OK;
 }
 static HRESULT onCtlFn(void *hr, void *c) {
-  if (!frame) return S_OK; if (FAILED((HRESULT)(LONG_PTR)hr) || !c) { giveUp(); return S_OK; }
+  if (!frame) return S_OK; if (FAILED((HRESULT)(LONG_PTR)hr) || !c) note("page area wasn't made", (HRESULT)(LONG_PTR)hr);
+  if (FAILED((HRESULT)(LONG_PTR)hr) || !c) { giveUp(); return S_OK; }
   ctl = c; HOLD(ctl); if (FAILED(CALL(ctl, CTL_WEB, (void *, void **), &web)) || !web) { giveUp(); return S_OK; }
   void *s = NULL; if (SUCCEEDED(CALL(web, WEB_SETTINGS, (void *, void **), &s)) && s) { CALL(s, SET_STATUS, (void *, BOOL), FALSE); CALL(s, SET_TOOLS, (void *, BOOL), FALSE); DROP(s); }
   INT64 t; CALL(web, WEB_ON_GO, (void *, void *, INT64 *), &onGo, &t); CALL(web, WEB_ON_NEW, (void *, void *, INT64 *), &onNew, &t); CALL(web, WEB_ON_FULL, (void *, void *, INT64 *), &onFull, &t); CALL(web, WEB_ON_FAIL, (void *, void *, INT64 *), &onFail, &t);
-  fit(); CALL(web, WEB_GO, (void *, const wchar_t *), frameLink ? URL L"#link" : URL); frameLink = FALSE; isLoaded = TRUE; if (GetForegroundWindow() == frame) CALL(ctl, CTL_FOCUS, (void *, int), 0); return S_OK;
+  note("open", 0); fit(); CALL(web, WEB_GO, (void *, const wchar_t *), frameLink ? URL L"#link" : URL); frameLink = FALSE; isLoaded = TRUE; if (GetForegroundWindow() == frame) CALL(ctl, CTL_FOCUS, (void *, int), 0); return S_OK;
 }
 static void outside(const wchar_t *u) { if (!wcsncmp(u, L"https://", 8) || !wcsncmp(u, L"http://", 7)) ShellExecuteW(NULL, L"open", u, NULL, NULL, SW_SHOWNORMAL); }
 static HRESULT onGoFn(void *w, void *a) { // only Movie Date's own page may be shown in here
@@ -66,7 +71,7 @@ static HRESULT onGoFn(void *w, void *a) { // only Movie Date's own page may be s
 static HRESULT onNewFn(void *w, void *a) { wchar_t *u = NULL; CALL(a, 3, (void *, wchar_t **), &u); CALL(a, 6, (void *, BOOL), TRUE); if (u) outside(u); CoTaskMemFree(u); return S_OK; }
 static HRESULT onFullFn(void *w, void *a) { BOOL f = FALSE; CALL(web, WEB_FULL, (void *, BOOL *), &f); setFull(f); return S_OK; }
 static HRESULT onFailFn(void *w, void *a) { // the page crashed: load it again
-  int kind = 0; CALL(a, 3, (void *, int *), &kind); ULONGLONG t = GetTickCount64(); BOOL again = t - lastCrash > 10000; lastCrash = t;
+  int kind = 0; CALL(a, 3, (void *, int *), &kind); note("page stopped", kind); ULONGLONG t = GetTickCount64(); BOOL again = t - lastCrash > 10000; lastCrash = t;
   if (kind == 0) { after = again ? 1 : 0; PostMessageW(frame, WM_TIMER, 4, 0); } else if (kind == 1 && again) CALL(web, WEB_RELOAD, (void *)); return S_OK;
 }
 static HRESULT onByeFn(void *hr, void *r) { // the page's answer when the window is closed
@@ -92,7 +97,8 @@ static void openWindow(BOOL withLink) {
   if (!create && !noWindow) {
     wchar_t p[MAX_PATH * 3]; wsprintfW(p, L"%s\\app\\WebView2Loader.dll", dir); HMODULE l = LoadLibraryW(p); wchar_t *v = NULL;
     if (l) { create = (void *)GetProcAddress(l, "CreateCoreWebView2EnvironmentWithOptions"); version = (void *)GetProcAddress(l, "GetAvailableCoreWebView2BrowserVersionString"); }
-    if (!create || !version || FAILED(version(NULL, &v)) || !v) noWindow = TRUE; CoTaskMemFree(v);
+    HRESULT hr = l ? E_NOTIMPL : HRESULT_FROM_WIN32(GetLastError()); if (create && version) hr = version(NULL, &v);
+    if (FAILED(hr) || !v) { note("no web engine on this PC, using the browser", hr); noWindow = TRUE; } CoTaskMemFree(v);
     wchar_t x[1000]; DWORD n = GetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", x, 800); if (n >= 800) n = 0; x[n] = 0;
     lstrcatW(x, L" --autoplay-policy=no-user-gesture-required"); SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", x); // so a movie your partner starts also starts here
   }
@@ -106,6 +112,6 @@ static void openWindow(BOOL withLink) {
   WINDOWPLACEMENT p = {0}; DWORD n = sizeof p; if (!RegGetValueW(HKEY_CURRENT_USER, OWNKEY, L"Window", RRF_RT_REG_BINARY, NULL, &p, &n) && n == sizeof p && p.length == sizeof p && MonitorFromRect(&p.rcNormalPosition, MONITOR_DEFAULTTONULL)) { if (p.showCmd != SW_SHOWMAXIMIZED) p.showCmd = SW_SHOWNORMAL; p.flags = 0; SetWindowPlacement(frame, &p); } else ShowWindow(frame, SW_SHOWNORMAL);
   SetForegroundWindow(frame);
   wchar_t u[MAX_PATH * 2]; n = GetEnvironmentVariableW(L"LOCALAPPDATA", u, MAX_PATH); if (!n || n >= MAX_PATH) { giveUp(); return; } lstrcatW(u, L"\\Movie Date"); CreateDirectoryW(u, NULL); lstrcatW(u, L"\\Window");
-  if (FAILED(create(NULL, u, NULL, &onEnv))) giveUp();
+  HRESULT hr = create(NULL, u, NULL, &onEnv); if (FAILED(hr)) { note("web engine refused", hr); giveUp(); }
 }
 static void waitFor(DWORD ms) { ULONGLONG end = GetTickCount64() + ms; MSG m; while (GetTickCount64() < end) { while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) return; TranslateMessage(&m); DispatchMessageW(&m); } MsgWaitForMultipleObjects(0, NULL, FALSE, 30, QS_ALLINPUT); } }
