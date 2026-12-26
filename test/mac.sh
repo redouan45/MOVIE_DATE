@@ -13,9 +13,10 @@ pgrep -l "Chrome" | head -1; [ -d "$L/.unfinished" ]; ok "folder in Movies" $?
 curl -s -X POST -H 'x-movie-date: 1' -d '{"us":{"name":"Test","room":"ABCDEFGHJK","partner":"","seat":0}}' http://127.0.0.1:8798/memory >/dev/null
 MAGNET_OUT=$PWD/link.txt WAIT_FOR_LINK=1 node test/engine.js "$A/Contents/MacOS/ffmpeg" "$L" keep > engine.txt & J=$!
 for i in $(seq 60); do [ -s link.txt ] && break; sleep 1; done; sleep 2; open -b com.redouan.moviedate "$(cat link.txt)"; ok "takes a magnet link" $?
+sleep 15; pgrep -lf 'Google Chrome$|Safari$' | head -3; echo "tabs: $(osascript -e 'tell application "Google Chrome" to get {URL, title} of tabs of windows' 2>&1 | head -c 600)"; echo "still waiting for a page: $(curl -s -H 'x-movie-date: 1' http://127.0.0.1:8798/link | head -c 200)"
 wait $J; ok "engine test" $?; cat engine.txt
-osascript -e 'tell application "System Events" to tell process "Movie Date" to get name of every menu item of menu 1 of menu bar item 1 of menu bar 2' 2>&1 | head -2
-osascript -e 'tell application "System Events" to tell process "Movie Date"' -e 'click menu bar item 1 of menu bar 2' -e 'delay 1' -e 'click menu item "Open at Login" of menu 1 of menu bar item 1 of menu bar 2' -e 'end tell' >/dev/null 2>&1; sleep 1
+osascript -e 'tell application "System Events" to tell process "Movie Date" to get name of every menu item of menu 1 of menu bar item 1 of menu bar 1' 2>&1 | head -2
+osascript -e 'tell application "System Events" to tell process "Movie Date"' -e 'click menu bar item 1 of menu bar 1' -e 'delay 1' -e 'click menu item "Open at Login" of menu 1 of menu bar item 1 of menu bar 1' -e 'end tell' ; sleep 1
 P="$HOME/Library/LaunchAgents/com.redouan.moviedate.plist"; [ -f "$P" ] && plutil -lint "$P"; ok "open at login" $?
 pkill -9 -f 'Contents/MacOS/node.*helper.cjs'; sleep 4; up; ok "restarts the engine after a crash" $?
 osascript -e 'tell application "Movie Date" to quit'; down; ok "quits cleanly" $?; sleep 2; ! pgrep -f 'Movie Date.app/Contents/MacOS/Movie Date' >/dev/null; ok "nothing left running" $?
