@@ -34,7 +34,7 @@ Var Target ; the folder checkFolder settled on. The folder page overwrites $INST
 !define MUI_PAGE_CUSTOMFUNCTION_PRE useFolder
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Movie Date is ready"
-!define MUI_FINISHPAGE_TEXT "It lives next to the clock. Click its icon to open it, or right-click it to quit."
+!define MUI_FINISHPAGE_TEXT "It keeps running next to the clock after you close its window. Right-click the icon there to quit."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Movie Date.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open Movie Date now"
 !insertmacro MUI_PAGE_FINISH

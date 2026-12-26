@@ -6,7 +6,7 @@ Watch movies in sync from two homes, with chat and reactions over the picture. M
 
 | Version | Latest | Notes |
 | --- | --- | --- |
-| Windows | 2.4 | Installer. Runs from the tray, keeps finished movies in `cashed_movies` |
+| Windows | 2.5 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
 | Android | 2.1 | |
 | Mac | 2.4 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
 | Linux | 2.1 | |
@@ -31,7 +31,7 @@ Needs Node.js. `npm install`, then `npm run build` makes `dist/helper.cjs` and `
 
 **Windows:** `windows/build.sh` (needs mingw-w64). Put these in `vendor/` first: `node.exe` (Node 24) and `ffmpeg.exe` (6.1.1).
 
-Then `windows/setup.sh` (needs NSIS) makes the installer.
+The window uses Microsoft's WebView2. Its loader, version 1.0.3296.44, is in `windows/webview2/`. Then `windows/setup.sh` (needs NSIS) makes the installer.
 
 **Mac:** `mac/build.sh`, on a Mac. Put Intel builds of Node 20 and ffmpeg 6.1.1 in `vendor/` first, as `node-mac` and `ffmpeg-mac`.
 

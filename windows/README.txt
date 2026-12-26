@@ -1,12 +1,12 @@
 MOVIE DATE by Redouan
 
 START
-Open Movie Date from the Start menu. Your browser opens by itself. Use Chrome or Edge.
+Open Movie Date from the Start menu. It has its own window.
 First time only: one of you taps "Make our room" and sends the code. The other enters it once.
 
 NEXT TO THE CLOCK
-Movie Date keeps running there after you close the browser. If you don't see it, click the small arrow.
-Click it to open Movie Date. Right-click it for "Start with Windows" and "Quit".
+Movie Date keeps running there after you close its window. If you don't see it, click the small arrow.
+Click it to open Movie Date. Right-click it for "Open in browser instead", "Start with Windows" and "Quit".
 10 minutes after you close the page it stops sharing, and only finishes your downloads for later.
 To update, open the new MovieDate-Setup.exe. It closes Movie Date and keeps your movies, room and history.
 To remove it, use Windows Settings > Apps. It asks before deleting your movies.

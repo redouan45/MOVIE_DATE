@@ -2,6 +2,12 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.5 (26 December 2026), Windows
+- Movie Date has its own window, with its own icon on the taskbar. It remembers its size and place
+- Magnet links open in the window that's already open
+- "Open in browser instead" in the tray menu
+- If Movie Date is opened in a second place, the first one steps back, even across different browsers
+
 ## 2.4 (26 December 2026), Windows and Mac
 - Windows: one installer, MovieDate-Setup.exe, with shortcuts, simple updates and an uninstaller
 - Mac: a real app in the menu bar, with everything the Windows version has. Node.js and ffmpeg are included
