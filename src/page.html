@@ -1191,14 +1191,18 @@ function leave() { mem.us = {...mem.us, room:'', partner:''}; keep('us'); flush(
 // Only one tab at a time: two would both try to sit in your seat.
 const tabs = window.BroadcastChannel ? new BroadcastChannel('movie-date') : null; let active = false, taken = null;
 if (tabs) tabs.onmessage = e => {
-  if (e.data === 'anyone' && active) tabs.postMessage('yes'); else if (e.data === 'yes') taken?.(true);
+  if (e.data === 'anyone' && active) tabs.postMessage(going() ? 'busy' : 'yes'); else if (e.data === 'yes' || e.data === 'busy') taken?.(e.data);
   else if (e.data === 'mine' && active) { active = false; track(); flush(); try { sessionStorage.setItem('moved', 1) } catch {} peer?.destroy(); window.close(); setTimeout(() => location.reload(), 300) }
 };
+// Opened by clicking a magnet link: this tab takes over, unless a movie is playing in the other one.
+const byLink = location.hash === '#link'; if (byLink) { history.replaceState(null, '', location.pathname); try { sessionStorage.removeItem('moved') } catch {} }
 async function alone() {
   let moved = false; try { moved = !!sessionStorage.getItem('moved') } catch {}
-  if (tabs && (moved || await new Promise(ok => { taken = ok; tabs.postMessage('anyone'); setTimeout(() => ok(false), 300) }))) {
+  const other = tabs && !moved && await new Promise(ok => { taken = ok; tabs.postMessage('anyone'); setTimeout(() => ok(false), 300) });
+  if (byLink && other === 'yes') { tabs.postMessage('mine'); await nap(600) }
+  else if (tabs && (moved || other)) {
     $('pair').hidden = false; $('step1').hidden = true; $('pairmsg').hidden = false;
-    await new Promise(ok => $('pairmsg').replaceChildren('Movie Date is already open in another tab.', make('button', {type:'button', className:'main', textContent:'Use this tab instead', style:'display:block;margin-top:12px', onclick:ok})));
+    await new Promise(ok => $('pairmsg').replaceChildren(other === 'busy' ? 'A movie is playing in another tab.' : 'Movie Date is already open in another tab.', make('button', {type:'button', className:'main', textContent:'Use this tab instead', style:'display:block;margin-top:12px', onclick:ok})));
     try { sessionStorage.removeItem('moved') } catch {} tabs.postMessage('mine'); await nap(600); $('pair').hidden = $('pairmsg').hidden = true; $('step1').hidden = false;
   }
   active = true;
@@ -1211,6 +1215,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && he
   try { const x = await (await fetch('hello')).json(); if (x.helper !== 'movie-date') throw 0; helper = x; mem = {...mem, ...await (await fetch('memory')).json()}; cfg = await (await fetch('settings')).json() }
   catch { $('pair').hidden = false; $('step1').hidden = true; $('pairmsg').hidden = false; $('pairmsg').textContent = 'Open the Movie Date program on this device, then use the page it opens.'; return }
   try { took(await (await fetch('ready')).json()) } catch {}
+  if (byLink) try { const x = await (await fetch('link', {headers:{'x-movie-date':'1'}})).json(); if (x.uri) window.openMagnet(x.uri) } catch {}
   if (mem.us?.room && mem.us.name) begin(); else { if (mem.us?.name) $('name').value = mem.us.name; $('pair').hidden = false }
 })();
 addEventListener('beforeunload', () => peer?.destroy());

@@ -16,18 +16,20 @@ enum { WM_TRAY = WM_APP + 1, WM_OPEN, WM_READY, WM_GONE, ID_OPEN = 100, ID_START
 
 static HWND win; static HANDLE job, proc; static UINT taskbar; static NOTIFYICONDATAW ni;
 static wchar_t dir[MAX_PATH * 2], self[MAX_PATH * 2], logf[MAX_PATH * 2];
-static BOOL ready, wanted, quitting; static int fails; static ULONGLONG lastFail, lastOpen;
+static BOOL ready, wanted, quitting; static char link[20000]; static int fails; static ULONGLONG lastFail, lastOpen; // link: a magnet link to open
 
 // Asks the program on this PC something. Returns TRUE if it's Movie Date that answered.
-static BOOL ask(const wchar_t *verb, const wchar_t *path) {
+static BOOL ask2(const wchar_t *verb, const wchar_t *path, const char *body) {
   BOOL ok = FALSE; char b[256] = {0}; DWORD n = 0;
   HINTERNET s = WinHttpOpen(L"MovieDate", WINHTTP_ACCESS_TYPE_NO_PROXY, NULL, NULL, 0); if (!s) return FALSE;
   WinHttpSetTimeouts(s, 1500, 1500, 1500, 1500);
   HINTERNET c = WinHttpConnect(s, L"127.0.0.1", PORT, 0), r = c ? WinHttpOpenRequest(c, verb, path, NULL, NULL, NULL, 0) : NULL;
-  if (r && WinHttpSendRequest(r, L"x-movie-date: 1", (DWORD)-1, NULL, 0, 0, 0) && WinHttpReceiveResponse(r, NULL)) { WinHttpReadData(r, b, sizeof b - 1, &n); ok = strstr(b, "movie-date") != NULL; }
+  if (r && WinHttpSendRequest(r, L"x-movie-date: 1", (DWORD)-1, (void *)body, lstrlenA(body), lstrlenA(body), 0) && WinHttpReceiveResponse(r, NULL)) { WinHttpReadData(r, b, sizeof b - 1, &n); ok = strstr(b, "movie-date") != NULL; }
   if (r) WinHttpCloseHandle(r); if (c) WinHttpCloseHandle(c); WinHttpCloseHandle(s); return ok;
 }
-static void show(void) { ULONGLONG t = GetTickCount64(); if (t - lastOpen < 1500) return; lastOpen = t; ShellExecuteW(NULL, L"open", URL, NULL, NULL, SW_SHOWNORMAL); }
+static BOOL ask(const wchar_t *verb, const wchar_t *path) { return ask2(verb, path, ""); }
+static void show(void) { ULONGLONG t = GetTickCount64(); if (t - lastOpen < 1500) return; lastOpen = t;
+  BOOL m = link[0] && ask2(L"POST", L"/link", link); link[0] = 0; ShellExecuteW(NULL, L"open", m ? URL L"#link" : URL, NULL, NULL, SW_SHOWNORMAL); }
 static void openPage(void) { if (ready) show(); else wanted = TRUE; } // opens as soon as it's up
 
 static void tray(DWORD what) {
@@ -101,11 +103,19 @@ static LRESULT CALLBACK onMessage(HWND w, UINT m, WPARAM a, LPARAM b) {
 }
 static int stop(const wchar_t *x) { MessageBoxW(NULL, x, L"Movie Date", MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND); return 1; }
 
+// Magnet links are plain text. Anything else in there is refused.
+static void readLink(void) {
+  int n; wchar_t **v = CommandLineToArgvW(GetCommandLineW(), &n); if (!v) return;
+  for (int i = 1; i < n; i++) if (!_wcsnicmp(v[i], L"magnet:?", 8) && lstrlenW(v[i]) < (int)sizeof link - 1) { int k = 0; for (; v[i][k] > 32 && v[i][k] < 127 && v[i][k] != '"'; k++) link[k] = (char)v[i][k]; link[v[i][k] ? 0 : k] = 0; }
+  LocalFree(v);
+}
 int WINAPI wWinMain(HINSTANCE h, HINSTANCE q, LPWSTR line, int s) {
   BOOL quiet = wcsstr(line, L"--quiet") != NULL; HANDLE one = CreateMutexW(NULL, TRUE, L"Local\\MovieDateByRedouan");
-  if (GetLastError() == ERROR_ALREADY_EXISTS) { // already in the tray: just open the page
+  DWORD had = GetLastError(); readLink();
+  if (had == ERROR_ALREADY_EXISTS) { // already in the tray: just open the page
     HWND o = NULL; for (int i = 0; i < 20 && !(o = FindWindowW(CLS, NULL)); i++) Sleep(100);
-    if (o && wcsstr(line, L"--quit") ) { PostMessageW(o, quiet ? WM_NULL : WM_CLOSE, 0, 0); return 0; }
+    if (o && wcsstr(line, L"--quit") ) { DWORD pid; GetWindowThreadProcessId(o, &pid); HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, pid); PostMessageW(o, WM_CLOSE, 0, 0); if (p) { WaitForSingleObject(p, 15000); CloseHandle(p); } return 0; }
+    if (link[0]) { for (int i = 0; i < 40 && !ask(L"GET", L"/hello"); i++) Sleep(500); show(); return 0; }
     if (o && !quiet) { DWORD pid; GetWindowThreadProcessId(o, &pid); AllowSetForegroundWindow(pid); PostMessageW(o, WM_OPEN, 0, 0); } return 0;
   }
   if (wcsstr(line, L"--quit") && !quiet) return 0;
@@ -113,6 +123,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE q, LPWSTR line, int s) {
   wchar_t x[MAX_PATH * 2 + 40]; wsprintfW(x, L"%s\\app\\node.exe", dir);
   if (GetFileAttributesW(x) == INVALID_FILE_ATTRIBUTES) return stop(L"Extract the whole Movie Date folder first, then open Movie Date from there.");
   if (ask(L"GET", L"/hello")) return quiet ? 0 : stop(L"An older Movie Date is still running. Close its black window, then open this one again.");
+  HKEY k; if (!RegCreateKeyExW(HKEY_CURRENT_USER, OWNKEY, 0, NULL, 0, KEY_SET_VALUE, NULL, &k, NULL)) { RegSetValueExW(k, L"Folder", 0, REG_SZ, (BYTE *)dir, (lstrlenW(dir) + 1) * sizeof *dir); RegCloseKey(k); } // so the installer finds it
   if (startsUp()) setStart(TRUE); // keeps working if the folder was moved
   DWORD n = GetEnvironmentVariableW(L"USERPROFILE", logf, MAX_PATH); if (n) { lstrcatW(logf, L"\\.movie-date"); CreateDirectoryW(logf, NULL); lstrcatW(logf, L"\\log.txt"); DeleteFileW(logf); }
   SetEnvironmentVariableW(L"NO_OPEN", L"1"); SetEnvironmentVariableW(L"MOVIEDATE_TRAY", L"1"); SetEnvironmentVariableW(L"PORT", L"8798");

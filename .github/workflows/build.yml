@@ -1,13 +1,53 @@
 name: Build and test
-on: { push: { branches: [installers, main] } }
+on: { push: { branches: [installers, main] }, workflow_dispatch: }
 permissions: { contents: read }
+env: { FF: https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1 }
 jobs:
-  probe:
-    strategy: { matrix: { os: [macos-15-intel, windows-latest] } }
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci && npm run build
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 nsis
+      - run: |
+          mkdir -p vendor && curl -fsSL https://nodejs.org/dist/v24.24.0/win-x64/node.exe -o vendor/node.exe
+          curl -fsSL $FF/ffmpeg-win32-x64.gz | gunzip > vendor/ffmpeg.exe
+          sha256sum vendor/*
+          windows/build.sh && windows/setup.sh && ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: MovieDate-Setup, path: out/MovieDate-Setup.exe }
+  windows-test:
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - uses: actions/download-artifact@v5
+        with: { name: MovieDate-Setup, path: dl }
+      - run: test/windows.ps1
+        shell: pwsh
+  mac:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci && npm run build
+      - run: |
+          mkdir -p vendor && B=https://nodejs.org/dist/latest-v20.x && curl -fsSL $B/SHASUMS256.txt -o vendor/sums && F=$(grep darwin-x64.tar.gz vendor/sums | awk '{print $2}') && echo "$F"
+          curl -fsSL $B/$F -o vendor/$F && (cd vendor && grep "$F" sums | shasum -a 256 -c) && tar -xzf vendor/$F -C vendor && cp vendor/${F%.tar.gz}/bin/node vendor/node-mac
+          curl -fsSL $FF/ffmpeg-darwin-x64.gz | gunzip > vendor/ffmpeg-mac
+          mac/build.sh && ls -la out && shasum -a 256 out/*.dmg
+          for x in out/mac/stage/Movie\ Date.app/Contents/MacOS/*; do echo "$x"; vtool -show-build "$x" | grep -E "minos|version|platform" | head -3; otool -L "$x" | grep -vE "/usr/lib|/System" | tail -n +2; done
+      - uses: actions/upload-artifact@v4
+        with: { name: MovieDate-Mac, path: out/MovieDate-Mac.dmg }
+  mac-test:
+    needs: mac
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-latest] } }
     runs-on: ${{ matrix.os }}
     steps:
-      - run: node -v
-      - run: echo hi > a.txt
-        shell: bash
-      - uses: actions/upload-artifact@v4
-        with: { name: "probe-${{ matrix.os }}", path: a.txt }
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - uses: actions/download-artifact@v5
+        with: { name: MovieDate-Mac, path: dl }
+      - run: test/mac.sh

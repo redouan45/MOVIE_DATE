@@ -1,0 +1,22 @@
+MOVIE DATE by Redouan
+
+INSTALL
+1. Drag Movie Date onto the Applications folder.
+2. Open Movie Date from Applications. The first time, your Mac blocks it, because it didn't come from the App Store.
+   Older Macs (macOS 14 and earlier): hold Control, click Movie Date, choose Open, then Open again.
+   Newer Macs: open System Settings > Privacy & Security, scroll down, and choose Open Anyway.
+3. Your browser opens by itself. Use Chrome.
+
+IN THE MENU BAR
+Movie Date keeps running after you close the browser. Click the two seats at the top of the screen
+to open it, to open it at login, or to quit.
+
+YOUR MOVIES
+Finished movies are kept as normal files in your Movies folder, in cashed_movies.
+
+TO UPDATE
+Quit Movie Date from the menu bar, then drag the new one into Applications and choose Replace.
+Your movies, room and history stay.
+
+Needs macOS 10.15 (Catalina) or newer. On Macs with an Apple chip, macOS may ask to install Rosetta. Choose Install.
+Included software: Node.js (MIT, nodejs.org), WebTorrent (MIT), PeerJS (MIT), FFmpeg 6.1.1 (GPLv3, ffmpeg.org).

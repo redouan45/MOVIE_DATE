@@ -283,6 +283,8 @@ setInterval(() => {
 const TRAY = !!process.env.MOVIEDATE_TRAY, REST = +process.env.REST_AFTER || 10; let quietFor = 0;
 function rest(me) { const t = me.t; if (!t || t.destroyed || t.paused || !t.ready) return; if ([...me.plan].some(i => t.files[i].progress < 1)) return; t.pause(); for (const w of [...t.wires]) w.destroy() }
 function awake() { quietFor = 0; for (const me of tors.values()) if (me.t && me.t.paused) { me.t.resume(); me.gap = 15e3; me.looked = 0 } }
+if (TRAY && process.platform !== 'win32') { const boss = process.ppid; setInterval(() => { if (process.ppid !== boss) quit() }, 2000) } // the menu bar app is gone, so stop too
+let clicked = ''; // a magnet link opened from outside, waiting for the page to pick it up
 if (TRAY) setInterval(() => { if (++quietFor >= REST) for (const me of tors.values()) rest(me) }, +process.env.REST_TICK || 60e3);
 // Useful bytes per second over the last 12 seconds, counted only while there's something to download.
 setInterval(() => {
@@ -355,7 +357,7 @@ function inbox() { // the Downloads folder if we may write there, otherwise our 
   }
   throw Error('This device won’t let Movie Date save files.');
 }
-for (const d of [process.env.MOVIEDATE_FILES, process.env.MOVIEDATE_DOWNLOADS || path.join(os.homedir(), 'Downloads')]) try { // leftovers from last time
+if (process.platform !== 'darwin') for (const d of [process.env.MOVIEDATE_FILES, process.env.MOVIEDATE_DOWNLOADS || path.join(os.homedir(), 'Downloads')]) try { // leftovers from last time (a Mac would ask for permission just to look)
   const at = path.join(d, 'Movie Date'); for (const n of fs.readdirSync(at)) if (n.endsWith(PART)) fs.unlinkSync(path.join(at, n)); else if (n.endsWith('.saved')) { fs.rmSync(path.join(at, n.slice(0, -6)), { force: true }); fs.unlinkSync(path.join(at, n)) }
 } catch {}
 function safeName(x) { // a name from someone else must never point outside the folder
@@ -502,6 +504,11 @@ const server = http.createServer(async (req, res) => {
   try {
     if (a === '') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return fs.createReadStream(PAGE).pipe(res) }
     if (TRAY && a === 'quit' && req.method === 'POST' && req.headers['x-movie-date']) { end(res, 200); return quit() }
+    if (TRAY && a === 'link' && req.headers['x-movie-date']) {
+      if (req.method === 'GET') { const uri = clicked; clicked = ''; return end(res, 200, { uri }) }
+      let s = ''; for await (const c of req) { s += c; if (s.length > 2e4) return end(res, 413) }
+      s = s.trim(); if (!LINK.test(s)) return end(res, 400); clicked = s; return end(res, 200, { helper: 'movie-date' });
+    }
     if (TRAY && !['hello', 'raw', 'sink'].includes(a)) awake();
     if (a === 'here') return end(res, 200);
     if (a === 'hello') return end(res, 200, { helper: 'movie-date', ffmpeg: !!FF });
