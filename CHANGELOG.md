@@ -1,6 +1,6 @@
 # Changelog
 
-Version numbers are shared, but not every version came out for every device. Code is tracked here from 2.3 on. Earlier entries are notes only.
+Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
 ## 2.3 (26 December 2026), Windows
 - Finished movies are kept as normal files in `cashed_movies`, next to Movie Date.exe
@@ -26,5 +26,12 @@ Version numbers are shared, but not every version came out for every device. Cod
 - Subtitles from inside the movie file
 - Continue watching, and a new design
 
-## 1.x (December 2026)
-- First versions: magnet links, sync, chat and reactions, episode picker, Android app, playback settings, sending files in chat
+## 1.3 (25 December 2026), Windows, Mac and Linux
+- Send files and movies to each other in the chat
+- Settings for cache, buffer, connections and conversion
+
+## 1.0 to 1.2 (December 2026)
+- Magnet links, sync, chat and reactions over the movie, episode picker, first Android app
+
+## Two Seats 1.0 (24 December 2026)
+- The first app: a movie catalogue with add-ons, and watching together
