@@ -1,14 +1,21 @@
 MOVIE DATE by Redouan
 
 START
-1. Extract the whole folder first. Do not run it from inside the zip.
-2. Open "Start Movie Date". Your browser opens by itself. Use Chrome or Edge.
-3. First time only: one of you taps "Make our room" and sends the code. The other enters it once.
-   After that, the app opens straight into your room.
+1. If an older Movie Date is open, close its black window first.
+2. Extract the whole folder to where you want to keep it. Do not run it from inside the zip.
+3. Open "Movie Date.exe". Your browser opens by itself. Use Chrome or Edge.
+   If Windows shows "Windows protected your PC", choose "More info", then "Run anyway".
+4. First time only: one of you taps "Make our room" and sends the code. The other enters it once.
+
+NEXT TO THE CLOCK
+Movie Date keeps running there after you close the browser. If you don't see it, click the small arrow.
+Click it to open Movie Date. Right-click it for "Start with Windows" and "Quit".
+10 minutes after you close the page it stops sharing, and only finishes your downloads for later.
+To update or move the folder, choose "Quit" first.
 
 WATCH
 Paste a magnet link, then choose "Watch now" or "Download for later".
-Downloads for later carry on while the small black window is open, even if you close the browser page.
+Downloads for later carry on even if you close the browser page.
 Subtitles and audio are under the subtitles button in the player.
 
 IF THE INTERNET IS SLOW

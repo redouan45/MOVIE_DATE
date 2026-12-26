@@ -173,13 +173,19 @@ const FEW = 8, wanting = t => !t.ready || t._selections.length > 0;
 setInterval(() => {
   const now = Date.now();
   for (const me of tors.values()) {
-    const t = me.t; if (!t || t.destroyed || !t.discovery || !wanting(t)) continue;
+    const t = me.t; if (!t || t.destroyed || t.paused || !t.discovery || !wanting(t)) continue;
     if (t.numPeers >= FEW) { me.gap = 15e3; me.looked = now; continue }
     if (now - me.looked < me.gap) continue;
     me.looked = now; me.gap = Math.min(me.gap * 2, 120e3); me.asked = (me.asked || 0) + 1;
     try { if (t.discovery.tracker) t.discovery.tracker.update(); if (t.discovery.dht) t.discovery._dhtAnnounce() } catch (e) { console.log('Searching:', e.message) }
   }
 }, 3000);
+// In the Windows tray this keeps running after the page is closed. When no page has been in touch for 10 minutes, it stops
+// sharing and searching. Only unfinished downloads for later carry on. Counted in minutes awake, so sleep doesn't matter.
+const TRAY = !!process.env.MOVIEDATE_TRAY, REST = +process.env.REST_AFTER || 10; let quietFor = 0;
+function rest(me) { const t = me.t; if (!t || t.destroyed || t.paused || !t.ready) return; if ([...me.plan].some(i => t.files[i].progress < 1)) return; t.pause(); for (const w of [...t.wires]) w.destroy() }
+function awake() { quietFor = 0; for (const me of tors.values()) if (me.t && me.t.paused) { me.t.resume(); me.gap = 15e3; me.looked = 0 } }
+if (TRAY) setInterval(() => { if (++quietFor >= REST) for (const me of tors.values()) rest(me) }, +process.env.REST_TICK || 60e3);
 // Useful bytes per second over the last 12 seconds, counted only while there's something to download.
 setInterval(() => {
   const me = cur, t = me && me.t; if (!t || !t.ready || t.destroyed) return;
@@ -396,6 +402,9 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), [, a, b] = u.pathname.split('/');
   try {
     if (a === '') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return fs.createReadStream(PAGE).pipe(res) }
+    if (TRAY && a === 'quit' && req.method === 'POST' && req.headers['x-movie-date']) { end(res, 200); return quit() }
+    if (TRAY && !['hello', 'raw', 'sink'].includes(a)) awake();
+    if (a === 'here') return end(res, 200);
     if (a === 'hello') return end(res, 200, { helper: 'movie-date', ffmpeg: !!FF });
     if (a === 'stat') { const me = cur, t = me && me.t, f = t && t.ready && t.files[me.sel]; return end(res, 200, t ? { peers: t.numPeers, down: t.downloadSpeed, got: f ? f.progress : 0, used: t.pieceLength ? spare(me) : 0, limit: limit(me), rushed: me.rushed || 0, asked: me.asked || 0, ...(f && +u.searchParams.get('dur') > 0 ? outlook(me, Math.max(0, +u.searchParams.get('at') || 0), Math.max(0, +u.searchParams.get('ahead') || 0), +u.searchParams.get('dur')) : {}) } : { trouble }) }
     if (a === 'looking') { const me = tors.get(b), t = me && me.t; return end(res, 200, { peers: t ? t.numPeers : 0, down: t ? t.downloadSpeed : 0 }) }
