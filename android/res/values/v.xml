@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app">Movie Date</string>
+  <style name="App" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/dark</item><item name="android:statusBarColor">@color/seat</item><item name="android:navigationBarColor">@color/dark</item><item name="android:colorAccent">#ff5d5d</item>
+  </style>
+  <color name="dark">#1b0a10</color><color name="seat">#2c1019</color>
+</resources>

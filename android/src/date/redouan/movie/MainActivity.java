@@ -1,0 +1,203 @@
+package date.redouan.movie;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Rect;
+import android.net.*;
+import android.net.wifi.WifiManager;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.io.*;
+import java.net.*;
+import org.json.JSONObject;
+
+/** Shows the Movie Date page, and runs the torrent engine for it inside the app. */
+public class MainActivity extends Activity {
+    static final String HOME = "http://127.0.0.1:8798/";
+    static boolean started;
+    WebView web; FrameLayout root; TextView wait; View full; WebChromeClient.CustomViewCallback fullDone;
+    ValueCallback<Uri[]> picking; String magnet; boolean loaded; WifiManager.WifiLock wifi;
+    final Handler ui = new Handler(Looper.getMainLooper());
+    File log;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        log = new File(getFilesDir(), "log.txt");
+        root = new FrameLayout(this); root.setBackgroundColor(0xff1b0a10);
+        web = new WebView(this); web.setBackgroundColor(0xff1b0a10);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        wait = new TextView(this); wait.setText("Starting Movie Date…"); wait.setTextColor(0xffffe6df); wait.setTextSize(18); wait.setGravity(Gravity.CENTER); wait.setPadding(60, 60, 60, 60); wait.setBackgroundColor(0xff1b0a10);
+        root.addView(wait, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        // Full screen windows don't make room for the keyboard on their own, so lift the page above it.
+        root.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() { public void onGlobalLayout() {
+            Rect r = new Rect(); root.getWindowVisibleDisplayFrame(r); int[] at = new int[2]; root.getLocationOnScreen(at);
+            int hidden = at[1] + root.getHeight() - r.bottom, pad = hidden > root.getHeight() / 6 ? hidden : 0;
+            if (root.getPaddingBottom() != pad) root.setPadding(0, 0, 0, pad);
+        } });
+        setupWeb(); take(getIntent());
+        WifiManager w = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        if (w != null) { wifi = w.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "moviedate"); wifi.setReferenceCounted(false); }
+        if (!started) { started = true; startEngine(); }
+        waitForEngine();
+    }
+
+    void setupWeb() {
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setTextZoom(100);
+        web.addJavascriptInterface(new Phone(), "MovieDatePhone"); // only our own page is ever loaded here
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return !url.startsWith(HOME); } // never leave the player
+            @Override public void onPageFinished(WebView v, String url) { if (url.startsWith(HOME)) { loaded = true; wait.setVisibility(View.GONE); fillMagnet(); } }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onShowCustomView(View v, CustomViewCallback cb) {
+                if (full != null) { cb.onCustomViewHidden(); return; }
+                full = v; fullDone = cb; root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); immersive(true);
+            }
+            @Override public void onHideCustomView() {
+                if (full == null) return;
+                root.removeView(full); full = null; fullDone.onCustomViewHidden();
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); immersive(false);
+            }
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (picking != null) picking.onReceiveValue(null);
+                picking = cb;
+                boolean many = p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"); // Android has no common type for .srt
+                try { startActivityForResult(i, 1); } catch (ActivityNotFoundException e) { picking = null; cb.onReceiveValue(null); }
+                return true;
+            }
+        });
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent d) {
+        if (code != 1 || picking == null) return;
+        Uri[] got = null;
+        if (result == RESULT_OK && d != null) {
+            ClipData c = d.getClipData();
+            if (c != null && c.getItemCount() > 0) { got = new Uri[c.getItemCount()]; for (int i = 0; i < got.length; i++) got[i] = c.getItemAt(i).getUri(); }
+            else if (d.getData() != null) got = new Uri[]{d.getData()};
+        }
+        picking.onReceiveValue(got); picking = null;
+    }
+
+    // ---- received files
+    static final String WRITE = "android.permission.WRITE_EXTERNAL_STORAGE";
+    boolean asked; volatile boolean busy;
+    File inbox() { File space = getExternalFilesDir(null); return new File(space == null ? getFilesDir() : space, "received"); }
+    void js(final String code) { ui.post(new Runnable() { public void run() { web.evaluateJavascript(code, null); } }); }
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { js("window.phoneReady&&phoneReady()"); }
+
+    final class Phone {
+        /** Returns true when there's nothing to wait for; otherwise phoneReady() is called once the person has answered. */
+        @JavascriptInterface public boolean ask() {
+            if (asked || checkSelfPermission(WRITE) == PackageManager.PERMISSION_GRANTED) return true;
+            asked = true; ui.post(new Runnable() { public void run() { requestPermissions(new String[]{WRITE}, 2); } });
+            return false;
+        }
+        /** Copies a finished file from the app's own folder to Downloads > Movie Date. */
+        @JavascriptInterface public void save(final String path, final String name) {
+            new Thread(new Runnable() { public void run() {
+                boolean ok = false;
+                try { File f = new File(path).getCanonicalFile(); if (f.getPath().startsWith(inbox().getCanonicalPath() + "/")) { copyOut(f, name); new File(path + ".saved").createNewFile(); ok = true; } }
+                catch (Exception e) { System.err.println("Saving: " + e); }
+                js("window.phoneSaved&&phoneSaved(" + JSONObject.quote(path) + "," + ok + ")");
+            } }).start();
+        }
+        /** True while something is downloading for later, so it can carry on when you switch apps. */
+        @JavascriptInterface public void busy(boolean on) { busy = on; }
+        @JavascriptInterface public void downloads() { ui.post(new Runnable() { public void run() {
+            try { startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)); } catch (ActivityNotFoundException e) { Toast.makeText(MainActivity.this, "Open your Files app, then Downloads.", Toast.LENGTH_LONG).show(); }
+        } }); }
+    }
+    void copyOut(File f, String name) throws IOException {
+        int dot = name.lastIndexOf('.'); String type = dot < 0 ? null : MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT));
+        if (type == null) type = "application/octet-stream";
+        if (Build.VERSION.SDK_INT >= 29) { // MediaStore.Downloads: no permission needed
+            ContentValues v = new ContentValues(); v.put("_display_name", name); v.put("mime_type", type); v.put("relative_path", "Download/Movie Date"); v.put("is_pending", 1);
+            Uri u = getContentResolver().insert(Uri.parse("content://media/external/downloads"), v); if (u == null) throw new IOException("no entry");
+            try { pipe(new FileInputStream(f), getContentResolver().openOutputStream(u)); }
+            catch (IOException e) { getContentResolver().delete(u, null, null); throw e; }
+            v.clear(); v.put("is_pending", 0); getContentResolver().update(u, v, null, null);
+        } else {
+            File d = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Movie Date"); d.mkdirs();
+            File to = new File(d, name); if (to.exists()) to = new File(d, System.currentTimeMillis() + " " + name);
+            pipe(new FileInputStream(f), new FileOutputStream(to));
+        }
+    }
+    static void pipe(InputStream in, OutputStream out) throws IOException {
+        try { byte[] b = new byte[262144]; int k; while ((k = in.read(b)) > 0) out.write(b, 0, k); } finally { in.close(); out.close(); }
+    }
+
+    void immersive(boolean on) {
+        getWindow().getDecorView().setSystemUiVisibility(on ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE : 0);
+    }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f && full != null) immersive(true); }
+
+    // ---- torrent engine
+    void startEngine() {
+        new Thread(null, new Runnable() { public void run() {
+            try {
+                File dir = new File(getFilesDir(), "engine"); dir.mkdirs();
+                for (String n : new String[]{"helper.cjs", "index.html"}) copy(n, new File(dir, n));
+                File space = getExternalFilesDir(null); if (space == null) space = getFilesDir();
+                String ff = getApplicationInfo().nativeLibraryDir + "/libffmpeg.so";
+                Engine.run(dir.getPath(), log.getPath(), new String[]{
+                    "HOME", getFilesDir().getPath(), "TMPDIR", getCacheDir().getPath(), "NO_OPEN", "1", "PORT", "8798",
+                    "MOVIEDATE_DIR", new File(space, "movie").getPath(), "MOVIEDATE_DOWNLOADS", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).getPath(), "MOVIEDATE_FILES", inbox().getPath(),
+                    "MOVIEDATE_CONF", new File(getFilesDir(), "settings.json").getPath(), "MOVIEDATE_FFMPEG", ff
+                }, new String[]{"node", "--max-old-space-size=384", new File(dir, "helper.cjs").getPath()});
+            } catch (final Throwable e) { ui.post(new Runnable() { public void run() { failed(String.valueOf(e)); } }); }
+        } }, "engine", 8 << 20).start();
+    }
+    void copy(String n, File to) throws IOException {
+        InputStream in = getAssets().open(n); OutputStream out = new FileOutputStream(to);
+        byte[] b = new byte[65536]; int k; while ((k = in.read(b)) > 0) out.write(b, 0, k); out.close(); in.close();
+    }
+    void waitForEngine() {
+        new Thread(new Runnable() { public void run() {
+            for (int i = 0; i < 120; i++) {
+                try {
+                    HttpURLConnection h = (HttpURLConnection) new URL(HOME + "hello").openConnection(java.net.Proxy.NO_PROXY); h.setConnectTimeout(500); h.setReadTimeout(5000);
+                    if (h.getResponseCode() == 200) { ui.post(new Runnable() { public void run() { web.loadUrl(HOME); } }); return; }
+                } catch (IOException e) { }
+                SystemClock.sleep(250);
+            }
+            ui.post(new Runnable() { public void run() { failed("The movie engine didn’t start."); } });
+        } }).start();
+    }
+    void failed(String why) {
+        if (loaded) return;
+        String t = ""; try { RandomAccessFile r = new RandomAccessFile(log, "r"); long n = r.length(); r.seek(Math.max(0, n - 1200)); byte[] b = new byte[(int) Math.min(n, 1200)]; r.readFully(b); r.close(); t = new String(b, "UTF-8"); } catch (IOException e) { }
+        wait.setTextSize(14); wait.setText("Movie Date couldn’t start on this phone.\nPlease send a screenshot of this page.\n\n" + why + "\nAndroid " + Build.VERSION.RELEASE + ", " + Build.MODEL + ", " + Build.SUPPORTED_ABIS[0] + "\n\n" + t);
+    }
+
+    // ---- magnet links opened from other apps
+    void take(Intent i) { if (i != null && Intent.ACTION_VIEW.equals(i.getAction()) && i.getData() != null && "magnet".equals(i.getData().getScheme())) { magnet = i.getDataString(); fillMagnet(); } }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); take(i); }
+    void fillMagnet() {
+        if (!loaded || magnet == null) return;
+        web.evaluateJavascript("window.openMagnet&&openMagnet(" + JSONObject.quote(magnet) + ")", null); magnet = null;
+    }
+
+    @Override public void onBackPressed() {
+        if (full != null) { web.evaluateJavascript("document.exitFullscreen()", null); return; }
+        web.evaluateJavascript("window.goBack?goBack():false", new ValueCallback<String>() { public void onReceiveValue(String r) { if (!"true".equals(r) && !isFinishing()) leave(); } });
+    }
+    void leave() {
+        new AlertDialog.Builder(this).setMessage(busy ? "Close Movie Date? Your downloads will stop. To keep them going, just switch to another app instead." : "Close Movie Date?").setNegativeButton("Stay", null)
+            .setPositiveButton("Close", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { stopService(new Intent(MainActivity.this, Keeper.class)); finish(); } }).show();
+    }
+    @Override protected void onResume() { super.onResume(); web.onResume(); stopService(new Intent(this, Keeper.class)); if (wifi != null) wifi.acquire(); }
+    @Override protected void onPause() { super.onPause(); if (busy && picking == null) Keeper.start(this); if (picking == null) web.onPause(); if (wifi != null) wifi.release(); }
+    // Node can only start once per process, so leaving the app ends the process.
+    @Override protected void onDestroy() { super.onDestroy(); web.destroy(); if (isFinishing()) android.os.Process.killProcess(android.os.Process.myPid()); }
+}
