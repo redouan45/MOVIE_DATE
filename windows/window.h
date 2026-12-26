@@ -23,6 +23,18 @@ HANDLER(onGo, 0x9adbe429, 0xf36d, 0x432b, {0x9d, 0xdc, 0xf8, 0x88, 0x1f, 0xbd, 0
 HANDLER(onFull, 0xe45d98b1, 0xafef, 0x45be, {0x8b, 0xaf, 0x6c, 0x77, 0x28, 0x86, 0x7f, 0x73});
 HANDLER(onFail, 0x79e0aea4, 0x990b, 0x42d9, {0xaa, 0x1d, 0x0f, 0xcc, 0x2e, 0x5b, 0xc7, 0xf1});
 
+// Settings for the web engine: let a movie your partner starts also start here, plus anything given for testing.
+static wchar_t extra[1000] = L"--autoplay-policy=no-user-gesture-required";
+static HRESULT give(const wchar_t *x, wchar_t **out) { SIZE_T n = (lstrlenW(x) + 1) * sizeof *x; if (!(*out = CoTaskMemAlloc(n))) return E_OUTOFMEMORY; memcpy(*out, x, n); return S_OK; }
+static const GUID optId = {0x2fde08a8, 0x1e9a, 0x4766, {0x8c, 0x05, 0x95, 0xa9, 0xce, 0xb9, 0xd1, 0xc5}};
+static HRESULT STDMETHODCALLTYPE oQuery(void *me, const GUID *g, void **out) { if (IsEqualGUID(g, &IID_IUnknown) || IsEqualGUID(g, &optId)) { *out = me; return S_OK; } *out = NULL; return E_NOINTERFACE; }
+static HRESULT STDMETHODCALLTYPE oArgs(void *me, wchar_t **out) { return give(extra, out); }
+static HRESULT STDMETHODCALLTYPE oNone(void *me, wchar_t **out) { *out = NULL; return S_OK; }
+static HRESULT STDMETHODCALLTYPE oVersion(void *me, wchar_t **out) { return give(L"100.0.1185.39", out); } // any engine from 2022 on
+static HRESULT STDMETHODCALLTYPE oNo(void *me, BOOL *out) { *out = FALSE; return S_OK; }
+static HRESULT STDMETHODCALLTYPE oSet(void *me, void *x) { return S_OK; }
+static void *oTable[] = {oQuery, hRef, hRef, oArgs, oSet, oNone, oSet, oVersion, oSet, oNo, oSet}, *options[] = {oTable};
+
 static HWND frame; static void *env, *ctl, *web; static BOOL full, closing, noWindow, frameLink, isLoaded; static int after; // after: what to open once the window has closed (1 window, 2 browser)
 static WINDOWPLACEMENT before; static ULONGLONG lastCrash;
 static void openWindow(BOOL withLink); static void openBrowser(BOOL withLink);
@@ -99,8 +111,7 @@ static void openWindow(BOOL withLink) {
     if (l) { create = (void *)GetProcAddress(l, "CreateCoreWebView2EnvironmentWithOptions"); version = (void *)GetProcAddress(l, "GetAvailableCoreWebView2BrowserVersionString"); }
     HRESULT hr = l ? E_NOTIMPL : HRESULT_FROM_WIN32(GetLastError()); if (create && version) hr = version(NULL, &v);
     if (FAILED(hr) || !v) { note("no web engine on this PC, using the browser", hr); noWindow = TRUE; } CoTaskMemFree(v);
-    wchar_t x[1000]; DWORD n = GetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", x, 800); if (n >= 800) n = 0; x[n] = 0;
-    lstrcatW(x, L" --autoplay-policy=no-user-gesture-required"); SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", x); // so a movie your partner starts also starts here
+    wchar_t x[800]; DWORD n = GetEnvironmentVariableW(L"MOVIEDATE_WINDOW_ARGS", x, 800); if (n && n < 800) { lstrcatW(extra, L" "); lstrcatW(extra, x); }
   }
   if (noWindow) { openBrowser(withLink); return; }
   static ATOM made; HINSTANCE h = GetModuleHandleW(NULL);
@@ -112,6 +123,6 @@ static void openWindow(BOOL withLink) {
   WINDOWPLACEMENT p = {0}; DWORD n = sizeof p; if (!RegGetValueW(HKEY_CURRENT_USER, OWNKEY, L"Window", RRF_RT_REG_BINARY, NULL, &p, &n) && n == sizeof p && p.length == sizeof p && MonitorFromRect(&p.rcNormalPosition, MONITOR_DEFAULTTONULL)) { if (p.showCmd != SW_SHOWMAXIMIZED) p.showCmd = SW_SHOWNORMAL; p.flags = 0; SetWindowPlacement(frame, &p); } else ShowWindow(frame, SW_SHOWNORMAL);
   SetForegroundWindow(frame);
   wchar_t u[MAX_PATH * 2]; n = GetEnvironmentVariableW(L"LOCALAPPDATA", u, MAX_PATH); if (!n || n >= MAX_PATH) { giveUp(); return; } lstrcatW(u, L"\\Movie Date"); CreateDirectoryW(u, NULL); lstrcatW(u, L"\\Window");
-  HRESULT hr = create(NULL, u, NULL, &onEnv); if (FAILED(hr)) { note("web engine refused", hr); giveUp(); }
+  HRESULT hr = create(NULL, u, options, &onEnv); if (FAILED(hr)) { note("web engine refused", hr); giveUp(); }
 }
 static void waitFor(DWORD ms) { ULONGLONG end = GetTickCount64() + ms; MSG m; while (GetTickCount64() < end) { while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) return; TranslateMessage(&m); DispatchMessageW(&m); } MsgWaitForMultipleObjects(0, NULL, FALSE, 30, QS_ALLINPUT); } }
