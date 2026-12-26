@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Movie Date by Redouan</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#2c1019">
+<style>
+/*FONTS*/
+:root{color-scheme:dark;--dark:#1b0a10;--seat:#2c1019;--up:#472029;--red:#8f1628;--light:#ffe6df;--dim:#cfa9a6;--hot:#ff5d5d;--ok:#7ee08a;--title:Limelight,Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--dark);color:var(--light);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{flex:none;min-height:44px;border:0;border-radius:10px;padding:0 16px;background:var(--up);font-weight:600;cursor:pointer}
+button:hover{background:#5a2934}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--hot);color:#2a0509}button.main:hover{background:#ff7a78}
+button.quiet{background:none;color:var(--dim)}button.quiet:hover{background:#fff1;color:var(--light)}
+.icon{padding:0;width:44px;display:grid;place-items:center;background:none}.icon:hover{background:#fff2}
+.icon svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input[type=text]{width:100%;height:48px;border:0;border-radius:10px;padding:0 14px;font-size:16px}
+select{font-size:16px;height:44px;max-width:100%;border:0;border-radius:10px;padding:0 10px;background:var(--up)}
+h1,h2{font-family:var(--title);font-weight:400;line-height:1.1;margin:0}
+progress{appearance:none;width:100%;height:6px;border:0;border-radius:3px;overflow:hidden;background:#0005}
+progress::-webkit-progress-bar{background:#0005}progress::-webkit-progress-value{background:var(--hot)}progress::-moz-progress-bar{background:var(--hot)}
+progress.full::-webkit-progress-value{background:var(--ok)}progress.full::-moz-progress-bar{background:var(--ok)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* first time */
+.cur{position:absolute;top:0;bottom:0;width:max(9vw,26px);background:repeating-linear-gradient(90deg,#5e0d1a 0 8px,#a51c30 18px,#7b1323 30px)}.cur.r{right:0}.cur.l{left:0}
+#pair{position:relative;height:100%;overflow:auto;display:grid;place-items:start center;padding:max(4vh,24px) 16px max(210px,25vw);background:radial-gradient(ellipse at 50% 30%,#5b1b28,#1b0a10 75%)}
+#pair>svg{position:absolute;bottom:0;left:50%;translate:-50%;width:max(100%,820px);height:max(200px,24.5vw)}
+.screen{position:relative;width:min(460px,calc(100% - 36px));background:var(--light);color:#33101a;border-radius:8px;padding:26px 24px;box-shadow:0 0 90px #ffb3a666}
+.screen h1{font-size:clamp(38px,10vw,52px)}.by{margin:4px 0 14px;font:20px var(--title);color:var(--red)}
+.screen p{margin:0 0 16px}.screen label{display:block;font-weight:600;margin-bottom:4px}
+.screen input{background:#fff;color:#33101a;border:2px solid #c99a94}
+.screen .main{width:100%;margin:14px 0;background:var(--red);color:#fff}.screen .main:hover{background:#a81d32}
+.join{display:flex;gap:8px}.join button{background:#33101a;color:#fff}
+#bigcode{display:block;font:700 clamp(25px,7.4vw,33px)/1.3 Figtree,sans-serif;letter-spacing:.06em;text-align:center;background:#fff;border-radius:10px;padding:14px 4px;margin-bottom:14px;user-select:all}
+
+/* frame */
+#app{height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 340px}
+#top{grid-column:1/-1;display:flex;align-items:center;gap:6px 12px;padding:6px max(12px,env(safe-area-inset-right)) 6px max(16px,env(safe-area-inset-left));padding-top:max(6px,env(safe-area-inset-top));background:var(--seat)}
+#top b{font:23px/1.1 var(--title);white-space:nowrap}#top b small{font-size:14px;color:var(--dim)}
+#home{padding:0 14px 0 8px;display:flex;align-items:center;gap:4px;margin-left:-8px;background:none}#home:hover{background:#fff2}#home svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#status{flex:1;color:var(--dim);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#8b6466;margin-right:8px}
+#status.on{color:var(--light)}#status.on::before{background:var(--ok)}
+#chatbtn{position:relative}#chatbtn i{position:absolute;top:3px;right:1px;min-width:19px;height:19px;border-radius:10px;background:var(--hot);color:#2a0509;font:700 13px/19px Figtree,sans-serif;text-align:center;padding:0 5px}
+#homev,#infov{grid-area:2/1;overflow-y:auto;overscroll-behavior:contain}
+
+/* home */
+#hero{position:relative;overflow:hidden;height:clamp(292px,34vw,330px);background:radial-gradient(ellipse at 50% 10%,#7a2434,#1b0a10 78%);display:grid;justify-items:center;align-items:start;padding-top:22px}
+#hero .cur{width:max(6vw,18px)}
+#hero .say{position:relative;background:var(--light);color:#33101a;border-radius:6px;padding:15px 26px 17px;text-align:center;width:min(520px,78%);box-shadow:0 0 70px #ffb3a655}
+#hero h1{font-size:clamp(26px,5.4vw,40px);overflow-wrap:anywhere}#hero p{margin:4px 0 0;font-size:15px;line-height:1.4}
+#hero svg{position:absolute;bottom:0;left:50%;translate:-50%;width:max(100%,700px);height:auto;max-height:64%}
+#hero .who{transition:opacity .8s,transform .8s;opacity:0;transform:translateY(46px)}#hero .who.here{opacity:1;transform:none}
+#hero text{font:600 17px Figtree,sans-serif;fill:#ffd9d2;text-anchor:middle}
+.wrap{max-width:820px;margin:0 auto;padding:20px 20px max(90px,env(safe-area-inset-bottom));display:grid;gap:28px}
+#mform label{display:block;font-weight:600;margin-bottom:6px}#mform div{display:flex;gap:8px}#mform input{background:var(--light);color:#33101a}
+.wrap h2{font-size:25px;margin-bottom:10px}
+.items{display:grid;gap:10px}
+.item{background:var(--seat);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center}
+.item h3{margin:0;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.item p{margin:0;font-size:14px;color:var(--dim)}
+.item .act{grid-row:1/span 3;grid-column:2;display:flex;gap:6px;align-items:center}
+.item progress{margin-top:4px}
+.two{grid-column:1;display:grid;grid-template-columns:auto minmax(40px,1fr) auto;gap:3px 10px;align-items:center;font-size:14px;color:var(--dim);margin-top:4px}
+.two progress{margin:0}.two span:nth-child(3n){font-variant-numeric:tabular-nums;text-align:end;min-width:38px}
+#inv{background:var(--light);color:#33101a;border-radius:12px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}#inv p{flex:1 1 200px;margin:0;font-weight:600;overflow-wrap:anywhere}#inv button{background:var(--red);color:#fff}
+#empty{margin:0;color:var(--dim);max-width:56ch}
+
+/* one movie or show */
+#infov .wrap{gap:14px;padding-top:26px}
+#infov h1{font-size:clamp(28px,5vw,42px);overflow-wrap:anywhere}
+#iload{margin:0;color:var(--dim)}#ibtns{display:flex;flex-wrap:wrap;gap:10px}
+.eps{display:grid;gap:6px}.eps h3{margin:14px 0 2px;font-size:17px}.eps h3:first-child{margin-top:0}
+.ep{display:flex;gap:6px}.ep>button:first-child{flex:1;height:auto;min-height:52px;display:flex;align-items:center;gap:14px;text-align:start;padding:8px 14px;font-weight:400;background:var(--seat)}
+.ep>button:first-child:hover{background:var(--up)}
+.ep b{flex:none;min-width:30px;font-size:19px;font-variant-numeric:tabular-nums}.ep span{flex:1;overflow-wrap:anywhere}.ep small{flex:none;font-size:13px;color:var(--dim);text-align:end}
+.ep>button[aria-current]{background:var(--light)!important;color:#33101a}.ep>button[aria-current] small{color:#6d3a40}
+.ep .get{width:52px;padding:0;display:grid;place-items:center;background:var(--seat)}.ep .get svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ep .get[aria-pressed=true]{color:var(--ok)}
+
+/* the movie */
+#stage{position:relative;background:#000;overflow:hidden}
+#stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#sub{position:absolute;left:4%;right:4%;bottom:104px;text-align:center;pointer-events:none;font-size:calc(clamp(17px,2.6vw,36px)*var(--sub,1));line-height:1.3;font-weight:600;text-shadow:0 0 4px #000,0 2px 4px #000,0 0 10px #000;white-space:pre-line}
+#wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;text-align:center;background:radial-gradient(ellipse at 50% 20%,#5b1b28,#1b0a10 80%)}
+#wait h2{font-size:clamp(24px,4.6vw,36px);overflow-wrap:anywhere;max-width:22ch}#wait p{margin:0;max-width:46ch;color:var(--light)}
+#big{position:absolute;inset:0;margin:auto;width:fit-content;height:fit-content;display:grid;justify-items:center;gap:10px;background:none;padding:12px;max-width:80%}
+#big i{display:grid;place-items:center;width:92px;height:92px;border-radius:50%;background:var(--hot);color:#2a0509;box-shadow:0 4px 30px #000a}#big:hover i{background:#ff7a78}#big svg{width:46px;height:46px;fill:currentColor;translate:4px}
+#big span{font-size:15px;font-weight:600;background:#1b0a10e0;border-radius:10px;padding:5px 13px}
+#big span small{display:block;font-size:13px;font-weight:400;color:var(--light)}#big span small:empty{display:none}
+#next,#tap{position:absolute;inset:0;margin:auto;width:max-content;max-width:80%;height:fit-content;min-height:60px;padding:10px 24px;font-size:18px;overflow-wrap:anywhere;z-index:1}
+#toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:max(24px,env(safe-area-inset-bottom));max-width:min(90%,520px);box-shadow:0 4px 24px #0009;background:var(--light);color:#33101a;font-weight:600;padding:9px 16px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;overflow-wrap:anywhere;z-index:9}
+#toast.on{opacity:1}#app[data-view=watch]~#toast,#app.chat~#toast{bottom:auto;top:max(66px,calc(env(safe-area-inset-top) + 60px))}#stage:fullscreen #toast{position:absolute;bottom:auto;top:14px}
+.fly{position:absolute;bottom:110px;font-size:44px;pointer-events:none;animation:fly 2.8s ease-out forwards;z-index:2}
+.fly small{display:block;font-size:13px;font-weight:600;text-align:center;text-shadow:0 1px 4px #000}.fly.big{font-size:120px;animation-duration:3.6s}
+@keyframes fly{to{transform:translateY(-46vh);opacity:0}}
+#bar{position:absolute;left:0;right:0;bottom:0;padding:20px 12px max(8px,env(safe-area-inset-bottom));background:linear-gradient(#0000,#000d 40%);transition:opacity .25s}
+#stage.idle{cursor:none}#stage.idle #bar{opacity:0;pointer-events:none}#stage.idle #sub{bottom:32px}
+#seek{width:100%;height:26px;margin:0;accent-color:var(--hot);cursor:pointer}
+.row{display:flex;align-items:center;gap:2px}
+.row button{background:none;padding:0;width:44px;display:grid;place-items:center}.row button:hover{background:#fff2}
+.row svg{width:26px;height:26px;fill:currentColor}.row svg.line{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#clock{flex:1;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:4px}
+#vol{width:80px;accent-color:var(--light)}
+.pop{position:absolute;right:12px;bottom:86px;width:min(400px,calc(100% - 24px));max-height:calc(100% - 100px);overflow-y:auto;background:var(--seat);border-radius:14px;padding:14px 16px 16px;box-shadow:0 8px 40px #000a;z-index:3}
+.docked .pop{bottom:138px;max-height:calc(100% - 152px)}
+.pop .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.pop h2{font-size:23px}
+.pop h3{font-size:15px;margin:14px 0 6px;color:var(--dim)}
+.opts{display:grid;gap:5px}.opts button{text-align:start;font-weight:400;min-height:44px;height:auto;padding:7px 13px;overflow-wrap:anywhere}.opts button[aria-pressed=true]{background:var(--light);color:#33101a;font-weight:600}
+.step{display:flex;align-items:center;gap:6px;font-size:15px;margin-top:8px}.step span{flex:1}
+#bubs{position:absolute;left:14px;top:14px;width:min(340px,60%);display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
+#bubs p{margin:0;max-width:100%;padding:8px 13px;border-radius:14px 14px 14px 4px;background:#ffe6dff2;color:#33101a;overflow-wrap:anywhere;animation:pop .2s ease-out,gone .6s 7.4s forwards}
+#bubs p.me{background:#8f1628e6;color:#fff}#bubs b{display:block;font-size:13px}
+@keyframes pop{from{transform:translateY(8px) scale(.9);opacity:0}}@keyframes gone{to{opacity:0}}
+
+/* chat */
+aside{display:flex;flex-direction:column;background:var(--seat);padding:10px 12px max(10px,env(safe-area-inset-bottom));gap:8px}
+aside .hd{display:flex;align-items:center;justify-content:space-between}aside .hd h2{font-size:22px}
+#net,#note{margin:0;font-size:14px;color:var(--dim)}#note{color:var(--light);background:var(--up);border-radius:10px;padding:8px 12px}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}#log::before{content:"";flex:1}
+#log p{margin:0;padding:7px 11px;border-radius:12px;background:var(--up);max-width:88%;align-self:flex-start;overflow-wrap:anywhere}
+#log p.me{align-self:flex-end;background:var(--light);color:#33101a}
+#log p.sys{align-self:center;background:none;color:var(--dim);font-size:14px;text-align:center;padding:2px}
+#log p time{display:block;font-size:13px;opacity:.7}
+#typing{margin:0;font-size:14px;color:var(--dim)}#stage #typing{position:absolute;right:14px;top:14px;padding:4px 12px;border-radius:10px;background:#1b0a10d9;color:var(--light);pointer-events:none}
+#talk{display:grid;gap:6px}
+#clip{padding:0;width:44px;display:grid;place-items:center}
+.file{align-self:stretch;background:var(--up);border-radius:12px;padding:10px 12px;display:grid;gap:6px;font-size:15px}.file.me{background:#5a1a26}
+.file b,.file small{overflow-wrap:anywhere}.file small{font-size:13px;color:var(--dim)}
+.file img{max-width:100%;max-height:220px;border-radius:8px;justify-self:start}
+.file div{display:flex;flex-wrap:wrap;gap:6px}.file button{font-size:14px;padding:0 12px;background:var(--dark)}.file button.main{background:var(--hot)}
+aside.drop{outline:3px dashed var(--hot);outline-offset:-6px}
+.emo{display:flex;justify-content:space-between}
+.emo button{background:none;padding:0;flex:1 1 0;min-width:0;max-width:52px;font-size:25px;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .12s}
+.emo button:hover{background:#fff2}.emo button:active{transform:scale(1.35)}
+#chat{display:flex;gap:6px}#chat input{background:var(--dark);height:44px}
+#bar #talk{grid-template-columns:minmax(0,1fr) minmax(0,420px);align-items:center;gap:14px;padding-bottom:4px}#bar #chat input{background:#1b0a10d9}
+#stage.docked:not(.idle) #sub{bottom:158px}
+
+/* which parts show */
+#app:not([data-view=home]) #homev,#app:not([data-view=info]) #infov,#app:not([data-view=watch]) #stage{display:none}
+#app.solo[data-view=watch]{grid-template-columns:minmax(0,1fr)}#app.solo[data-view=watch] aside{display:none}
+#app:not([data-view=watch]) #net,#app:not([data-view=watch]) #note{display:none}
+@media(min-width:821px){#app:not(.solo) #chatbtn,#app:not([data-view=watch]) #chatbtn{display:none}aside .hd button.shut{display:none}#app[data-view=watch] aside .hd button.shut{display:grid}}
+@media(max-width:820px){
+ #app{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}#top b{flex:1}
+ #app:not([data-view=watch]) #status{display:none}#app[data-view=info] #top b small{display:none}
+ #app[data-view=watch] #top b{display:none}
+ #app:not([data-view=watch]) aside{display:none}
+ #app.chat:not([data-view=watch]) aside{display:flex;grid-area:2/1;z-index:4}
+ #app[data-view=watch]:not(.solo){grid-template-rows:auto max(250px,56.25vw) minmax(0,1fr)}
+ #app[data-view=watch]:not(.solo).tall{grid-template-rows:auto 56dvh minmax(0,1fr)}
+ #app[data-view=watch]:not(.solo) #chatbtn,#app[data-view=watch] aside .hd{display:none}
+ .wrap{padding:18px 16px 60px;gap:24px}
+ .item{grid-template-columns:minmax(0,1fr)}.item .act{grid-column:1;grid-row:auto;margin-top:8px}.item .act .main{flex:1}
+ #vol{display:none}#bar #talk{grid-template-columns:minmax(0,1fr);gap:2px}.emo button{font-size:23px}
+ #stage.docked:not(.idle) #sub{bottom:200px}.docked .pop{bottom:180px;max-height:calc(100% - 192px)}
+ #app[data-view=watch]:not(.solo) .pop{position:fixed;inset:auto 0 0;width:100%;max-height:72dvh;border-radius:16px 16px 0 0;padding-bottom:max(18px,env(safe-area-inset-bottom));z-index:6}
+ #clock{font-size:13px}
+ #app[data-view=watch]:not(.solo) #sub{bottom:86px}#app[data-view=watch]:not(.solo) .idle #sub{bottom:12px}
+ #big i{width:72px;height:72px}#big svg{width:36px;height:36px}#app[data-view=watch]:not(.solo) #big{bottom:64px;padding:4px;gap:6px;max-width:94%}#app[data-view=watch]:not(.solo) #big i{width:54px;height:54px}#app[data-view=watch]:not(.solo) #big svg{width:27px;height:27px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #app[data-view=watch]:not(.solo){grid-template:auto minmax(0,1fr)/minmax(0,1fr) 260px}#app[data-view=watch] #top{padding-block:2px}
+ #hero{height:210px}
+}
+#set{width:min(620px,calc(100% - 20px));max-height:min(860px,calc(100% - 20px));padding:0;border:0;border-radius:14px;background:var(--seat);color:var(--light)}
+#set::backdrop{background:#000a}#set[open]{display:flex}#set form{display:flex;flex-direction:column;width:100%;min-height:0}
+#set .hd{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--up)}#set h2{font-size:25px}
+#setl{overflow-y:auto;padding:4px 18px 20px}#setl h3{font-size:17px;margin:22px 0 2px}
+#setl label,.us{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:2px 16px;align-items:center;padding:9px 0}
+#setl label small,.us small,#setl p{grid-column:1;font-size:14px;line-height:1.4;color:var(--dim);margin:0}
+#setl label select,#setl label input,.us button{grid-column:2;grid-row:1/span 2;width:100%}#setl input{background:var(--dark);height:44px}
+#pre{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 6px}
+#pre button{padding:0 8px}#pre button[aria-pressed=true]{background:var(--light);color:#33101a}
+#disk{display:flex;align-items:center;gap:14px;margin-top:10px}#disk p{flex:1}
+@media(max-width:480px){#setl label,.us{grid-template-columns:minmax(0,1fr) 148px}}
+</style>
+</head>
+<body>
+<main id="pair" hidden>
+  <div class="cur l"></div><div class="cur r"></div>
+  <svg viewBox="0 0 820 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <g fill="#3a121d"><path d="M-10 200V120q0-24 24-24h72q24 0 24 24v80zM120 200V120q0-24 24-24h72q24 0 24 24v80zM580 200V120q0-24 24-24h72q24 0 24 24v80zM710 200V120q0-24 24-24h72q24 0 24 24v80z"/></g>
+    <g fill="#12060a"><circle cx="368" cy="66" r="31"/><path d="M322 150q2-52 46-52t48 52z"/><path d="M414 78c-6-38 14-52 36-50s38 20 32 52c-3 18 6 28 8 46h-70c4-18-3-30-6-48z"/><path d="M400 152q4-46 50-46t50 46z"/></g>
+    <path d="M282 200v-66q0-24 24-24h80q22 0 22 24v66z" fill="#7b1323"/><path d="M412 200v-66q0-24 22-24h80q24 0 24 24v66z" fill="#7b1323"/>
+    <path d="M286 130q2-18 20-18h80q18 0 20 18M416 130q2-18 18-18h80q20 0 20 18" fill="none" stroke="#cf3a4c" stroke-width="3"/>
+  </svg>
+  <form class="screen" id="enter">
+    <h1>Movie Date</h1><p class="by">by Redouan</p>
+    <div id="step1">
+      <p>Set this up once on each device. After that, the app opens straight into your room.</p>
+      <label for="name">Your name</label>
+      <input type="text" id="name" maxlength="20" autocomplete="nickname" required>
+      <button class="main" id="open">Make our room</button>
+      <label for="code">Or enter the code you were sent</label>
+      <div class="join"><input type="text" id="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="button" id="join">Join</button></div>
+    </div>
+    <div id="step2" hidden>
+      <p>This is your room. Send the code to your partner. They enter it once, and that’s it.</p>
+      <span id="bigcode"></span>
+      <button type="button" class="main" id="codecopy">Copy the code</button>
+      <div class="join"><button type="button" id="goin" style="flex:1">Go to our room</button></div>
+    </div>
+    <p id="pairmsg" role="alert" hidden></p>
+  </form>
+</main>
+
+<main id="app" data-view="home" hidden>
+  <header id="top">
+    <button id="home" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <b>Movie Date <small>by Redouan</small></b><span id="status" role="status">Connecting…</span>
+    <button id="chatbtn" class="icon" aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><i id="unread" hidden></i></button>
+    <button id="setb" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.800v2.600M12 18.600v2.600M2.800 12h2.600M18.600 12h2.600M5.500 5.500l1.900 1.900M16.600 16.600l1.900 1.900M18.500 5.500l-1.900 1.900M7.400 16.600l-1.900 1.900"/></svg></button>
+  </header>
+
+  <section id="homev">
+    <div id="hero"><div class="cur l"></div><div class="cur r"></div>
+      <svg viewBox="0 0 700 170" aria-hidden="true">
+        <g fill="#3a121d"><path d="M40 170v-50q0-20 20-20h64q20 0 20 20v50zM154 170v-50q0-20 20-20h64q20 0 20 20v50zM442 170v-50q0-20 20-20h64q20 0 20 20v50zM556 170v-50q0-20 20-20h64q20 0 20 20v50z"/></g>
+        <g class="who" id="w1" fill="#12060a"><circle cx="304" cy="48" r="26"/><path d="M264 122q2-46 40-46t42 46z"/></g>
+        <g class="who" id="w2" fill="#12060a"><path d="M364 58c-5-32 11-44 31-42s32 17 27 44c-3 15 5 24 7 40h-60c4-16-2-26-5-42z"/><path d="M352 124q4-40 43-40t43 40z"/></g>
+        <path d="M262 170v-60q0-20 20-20h46q20 0 20 20v60zM352 170v-60q0-20 20-20h46q20 0 20 20v60z" fill="#7b1323"/><path d="M265 106q2-14 17-14h46q15 0 17 14M355 106q2-14 17-14h46q15 0 17 14" fill="none" stroke="#cf3a4c" stroke-width="2.500"/>
+        <text id="n1" x="305" y="138"></text><text id="n2" x="395" y="138"></text>
+      </svg>
+      <div class="say"><h1 id="hi">Movie Date</h1><p id="hisub"></p></div>
+    </div>
+    <div class="wrap">
+      <div id="inv" hidden><p></p><button></button></div>
+      <form id="mform"><label for="magnet">Add a movie or show</label><div><input type="text" id="magnet" placeholder="Paste a magnet link" autocomplete="off" spellcheck="false"><button class="main">Open</button></div></form>
+      <section id="laterv" hidden><h2>For your next date</h2><div class="items" id="later"></div></section>
+      <section id="recentv" hidden><h2>Continue watching</h2><div class="items" id="recent"></div></section>
+      <section id="savedv" hidden><h2>Saved movies</h2><div class="items" id="saved"></div></section>
+      <p id="empty">Paste a magnet link to watch right away, or download it on both devices so it’s ready for tonight. What you’ve been watching will show up here.</p>
+    </div>
+  </section>
+
+  <section id="infov"><div class="wrap">
+    <h1 id="ititle"></h1><p id="iload" role="status"></p><div id="ibtns"></div><div class="eps" id="ieps"></div>
+  </div></section>
+
+  <section id="stage">
+    <video id="v" playsinline preload="auto"></video>
+    <div id="sub" dir="auto"></div>
+    <div id="bubs" aria-hidden="true"></div>
+    <button id="big" hidden><i><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></i><span><b id="bigt"></b><small id="bigs"></small></span></button>
+    <div id="wait"><h2 id="wtitle"></h2><p id="load" role="status"></p><button id="stop">Back to home</button></div>
+    <button class="main" id="next" hidden></button>
+    <button class="main" id="tap" hidden>Tap to start</button>
+    <div id="bar">
+      <input type="range" id="seek" min="0" max="1000" step="0.1" value="0" aria-label="Position">
+      <div class="row">
+        <button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path id="picon" d="M7 4l13 8-13 8z"/></svg></button>
+        <button id="back" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V1L6 6l6 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
+        <button id="fwd" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V1l6 5-6 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/></svg></button>
+        <span id="clock">0:00 / 0:00</span>
+        <button id="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path id="micon" d=""/></svg></button>
+        <input type="range" id="vol" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+        <button id="cc" aria-label="Subtitles and audio" title="Subtitles and audio"><svg class="line" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M7 11h4M14 11h3M7 15h7"/></svg></button>
+        <button id="epbar" aria-label="Episodes" title="Episodes" hidden><svg viewBox="0 0 24 24"><path d="M3 5h12v2H3zM3 11h12v2H3zM3 17h8v2H3zM16 12.500v8l6-4z"/></svg></button>
+        <button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
+      </div>
+    </div>
+    <div class="pop" id="ccp" hidden></div>
+    <div class="pop" id="epp" hidden></div>
+  </section>
+
+  <aside>
+    <div class="hd"><h2>Chat</h2><button class="icon shut" id="shut" aria-label="Hide chat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p id="note" role="status" hidden></p><p id="net" hidden></p>
+    <div id="log" aria-live="polite"></div>
+    <p id="typing" hidden></p>
+    <div id="talk">
+      <div class="emo" id="emo"></div>
+      <form id="chat"><button type="button" id="clip" aria-label="Send a file" title="Send a file" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.500l-8.500 8.500a5.500 5.500 0 0 1-7.800-7.800l9-9a3.700 3.700 0 0 1 5.200 5.200l-9 9a1.800 1.800 0 0 1-2.600-2.600l8-8"/></svg></button><input type="text" id="msg" maxlength="300" placeholder="Say something" aria-label="Message" autocomplete="off" enterkeyhint="send"><button class="main">Send</button></form>
+    </div>
+  </aside>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="set" aria-labelledby="seth"><form method="dialog"><div class="hd"><h2 id="seth">Settings</h2><button class="main" id="setx">Done</button></div><div id="setl"></div></form></dialog>
+<input type="file" id="ffile" multiple hidden>
+<input type="file" id="sfile" accept=".srt,.vtt" hidden>
+<script>/*PEERJS*/</script>
+<script>
+{
+/* Settings. {} uses the free public PeerJS server, only to introduce the two browsers.
+   To run your own: {host:'example.com',port:443,secure:true,path:'/'} */
+const SERVER = window.PEER_CONFIG || {};
+const PREFIX = 'moviedate-v2-';
+
+const $ = id => document.getElementById(id);
+let cfg = {buffer:45, cushion:6, always:0};
+const v = $('v'), stage = $('stage'), phone = window.MovieDatePhone;
+const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,x){try{localStorage.setItem(k,x)}catch{}}};
+const rand = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+const me = rand(10), dev = store.get('moviedate:dev') || rand(10); store.set('moviedate:dev', dev);
+const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s/3600), m = Math.floor(s/60)%60, x = String(s%60).padStart(2,'0'); return h ? `${h}:${String(m).padStart(2,'0')}:${x}` : `${m}:${x}` };
+
+let myName = '', room = '', peer = null, conn = null, timer = 0, lastSeen = 0;
+let them = {name:'Your partner', known:false, file:null, magnet:null};
+let file = null, ready = false;
+let S = {playing:false, pos:0, at:0, rev:0, by:me};   // the shared playback state; "at" is in this device's clock
+let offset = null, samples = [];                       // partner's clock minus ours
+
+/* ---------- connection ---------- */
+const send = m => { if (conn?.open) conn.send(m) };
+const status = (t, on) => { $('status').textContent = t; $('status').classList.toggle('on', !!on); drawHome() };
+const later = ms => { clearTimeout(timer); timer = setTimeout(enter, ms) };
+
+// Whoever gets the room's id first waits there; the other one connects to it. If either side drops, this runs again.
+const waiting = () => status(them.known ? `${them.name} isn’t here yet` : 'Waiting for your partner');
+function enter() {
+  clearTimeout(timer);
+  const old = peer; peer = null; old?.destroy();
+  const p = peer = new Peer(PREFIX + room, SERVER);
+  p.on('open', () => { if (p === peer && !conn) waiting() });
+  p.on('connection', c => {
+    if (c.label === 'moviedate-file') return; // files have their own channel, see incoming()
+    if (c.metadata?.id !== undefined && conn?.open && conn.cid !== c.metadata.id && !(c.metadata.dev && conn.dev === c.metadata.dev) && Date.now() - lastSeen < 8000) {
+      c.on('open', () => { c.send({t:'full'}); setTimeout(() => c.close(), 500) }); return;
+    }
+    wire(c, c.metadata?.id, c.metadata?.dev);
+  });
+  common(p);
+  p.on('error', e => {
+    if (p !== peer) return;
+    if (e.type === 'unavailable-id') return joinAsGuest();
+    if (!conn?.open) { status(e.type === 'browser-incompatible' ? 'This browser can’t connect. Try Chrome.' : 'No internet connection. Trying again…'); later(4000) }
+  });
+}
+function joinAsGuest() {
+  const old = peer; peer = null; old?.destroy();
+  const p = peer = new Peer(SERVER);
+  status('Joining…');
+  p.on('open', () => { if (p === peer && !conn) { wire(p.connect(PREFIX + room, {reliable:true, metadata:{id:me, dev}})); later(15000) } });
+  common(p);
+  p.on('error', () => { if (p === peer && !conn?.open) { conn = null; status(`Couldn’t reach ${them.name}. Trying again…`); later(3000) } });
+}
+function common(p) {
+  p.on('connection', c => { if (c.label === 'moviedate-file') incoming(c) });
+  p.on('disconnected', () => setTimeout(() => { if (p === peer && !p.destroyed && p.disconnected) try { p.reconnect() } catch {} }, 2000));
+}
+function wire(c, cid, d) {
+  const old = conn; conn = c; c.cid = cid; c.dev = d;
+  if (old && old !== c) old.close();
+  c.on('open', () => {
+    if (c !== conn) return;
+    clearTimeout(timer); lastSeen = Date.now(); offset = null; samples = [];
+    for (let i = 0; i < 6; i++) setTimeout(ping, i * 60);
+    setTimeout(() => { if (c === conn) { sendInfo(true); send({t:'state', s:S}); send({t:'plan', list:mem.plan}); sent = ''; if (ownSubs) sendSubs() } }, 500);
+    status('Connected', true);
+  });
+  c.on('data', m => { if (c === conn && m && typeof m === 'object') { lastSeen = Date.now(); receive(m) } });
+  c.on('close', () => lost(c));
+  c.on('error', () => lost(c));
+}
+function lost(c) {
+  if (c !== conn) return;
+  conn = null; them.file = null; typing(false); them.magnet = null; theirs.clear();
+  if (S.playing) { S = {...S, playing:false, hold:false, pos:target(), at:Date.now()}; apply(); toast('Connection lost, paused') }
+  status('Reconnecting…'); showMode();
+  if (peer?.id !== PREFIX + room || peer?.disconnected) later(1000); else waiting();
+}
+const ping = () => send({t:'ping', a:Date.now()});
+setInterval(() => {
+  if (!conn?.open) return;
+  if (Date.now() - lastSeen > 20000) { const c = conn; lost(c); c.close(); return }
+  ping();
+}, 2000);
+
+const EMO = [['❤️','Love'],['😂','Laughing'],['😮','Surprised'],['😭','Crying'],['😱','Scared'],['🔥','Fire'],['😘','Kiss'],['🍿','Popcorn']];
+const num = x => Number.isFinite(x) ? x : 0, str = (x, n) => String(x ?? '').slice(0, n);
+function receive(m) {
+  if (m.t === 'ping') send({t:'pong', a:m.a, b:Date.now()});
+  else if (m.t === 'pong') {
+    const now = Date.now(), rtt = now - num(m.a);
+    samples.push({rtt, off: num(m.b) - (num(m.a) + rtt/2)}); if (samples.length > 12) samples.shift();
+    offset = samples.reduce((a, b) => b.rtt < a.rtt ? b : a).off;
+  }
+  else if (m.t === 'info') {
+    const f = m.file && {name:str(m.file.name, 200), dur:num(m.file.dur)};
+    const was = them.file?.name;
+    them = {name: str(m.name, 24) || 'Your partner', known:true, files:!!m.files, file:f, label:str(m.label, 160), magnet: m.magnet && /^(magnet:\?|movie-file:[a-z0-9]{12}$)/.test(m.magnet.uri) ? {uri:str(m.magnet.uri, 1e4), i:num(m.magnet.i), n:num(m.magnet.n), by:str(m.magnet.by, 10)} : null};
+    status(`${them.name} is here`, true);
+    if (mem.us && mem.us.partner !== them.name) { mem.us.partner = them.name; keep('us') }
+    if (m.hello) say(`${them.name} is here`, 'sys');
+    if (f && f.name !== was) { if (!(turn.by === me && same())) say(`${them.name} opened ${them.label || f.name}`, 'sys') }
+    $('clip').hidden = !(helper && them.files); if (m.hello) resumeFiles();
+    follow(); showMode(); drawHome();
+  }
+  else if (m.t === 'state' && m.s) {
+    const s = {playing:!!m.s.playing, hold:!!m.s.hold, pos:num(m.s.pos), rev:num(m.s.rev), by:str(m.s.by, 10), at: offset === null ? Date.now() : num(m.s.at) - offset};
+    if (s.rev < S.rev || (s.rev === S.rev && s.by >= S.by)) return;
+    S = s; apply(); if (S.playing && ready && view !== 'watch') setView('watch');
+    if (m.why && ready) toast(`${them.name} ${str(m.why, 40)}`);
+  }
+  else if (m.t === 'chat') { const x = str(m.x, 300); typing(false); say(x, ''); bubble(x); unread() }
+  else if (m.t === 'plan' && Array.isArray(m.list) && helper) planGot(m.list);
+  else if (m.t === 'prog' && m.p && typeof m.p === 'object') { theirs = new Map(Object.entries(m.p).slice(0, 200).map(([k, n]) => [str(k, 50), Math.max(0, Math.min(100, num(n)))])); drawHome() }
+  else if (m.t === 'buf') mate = {ok:!!m.ok, known:!!m.known, wait:num(m.wait), soon:num(m.soon), ahead:num(m.ahead), speed:num(m.speed), at:Date.now()};
+  else if (m.t === 'typing') typing(true);
+  else if (m.t === 'seat') { remind('seat', m.x ? 1 : 0); drawHome() }
+  else if (/^f(ile|get|ack|stop)$/.test(m.t) && helper) fileMessage(m);
+  else if (m.t === 'emo' && EMO.some(e => e[0] === m.x)) fly(m.x, !!m.big, them.name);
+  else if (m.t === 'subs' && sub.kind !== 'in' && !ownSubs) { cues = parseSubs(str(m.x, 2e6)); sub = {kind:'them', id:0}; say(`${them.name} shared subtitles`, 'sys') }
+  else if (m.t === 'full') { const c = conn; conn = null; c?.close(); peer?.destroy(); peer = null; status('Movie Date is open on another device. Close it there.'); later(12000) }
+}
+const sendInfo = hello => send({t:'info', hello, name:myName, label:pack && chosen >= 0 ? titled() : '', files:!!helper, magnet: pack ? {uri:pack.uri, i:chosen, n:turn.n, by:turn.by} : null, file: file && ready ? {name:file.name, dur:v.duration} : null});
+
+/* ---------- how ready each side is ---------- */
+// wait: seconds to wait now so the rest of the movie never stops. soon: the same for the next 10 minutes. ahead: seconds already in the player.
+const NONE = {ok:false, known:false, wait:0, soon:0, ahead:0, speed:0, at:0};
+let mine = NONE, mate = NONE, told = false;
+const fresh = x => x.ok && Date.now() - x.at < 7000;
+// The slower of the two decides, because you watch together.
+function both() {
+  const a = fresh(mine) ? mine : null, b = conn?.open && same() && them.file && fresh(mate) ? mate : null, l = [a, b].filter(Boolean);
+  if (!l.length) return null;
+  const w = l.reduce((x, y) => y.wait > x.wait ? y : x);
+  return {known:l.every(x => x.known), wait:w.wait, soon:Math.max(...l.map(x => x.soon)), speed:w.speed, small:w === a && a.small, who:w === a ? 'Your' : `${them.name}’s`, two:l.length > 1};
+}
+const span = s => s < 50 ? `${Math.max(10, Math.ceil(s / 10) * 10)} seconds` : s < 90 ? '1 minute' : s < 5400 ? `${Math.ceil(s / 60)} minutes` : `${(s / 3600).toFixed(1)} hours`;
+function verdict() {
+  const x = both(); if (!x) return '';
+  if (x.wait > 1e5 && x.known) return `${x.who} side isn’t receiving anything. Still looking.`;
+  if (!x.known) return 'Checking your speed…';
+  const go = here() > 1 ? 'carry on' : 'start';
+  if (x.small) return `It may pause. Set Cache size to “Whole movie” in Settings.`;
+  if (x.wait <= 8) { if (told) { told = false; if (!going()) toast(`Safe to ${go} now`) } return `Safe to ${go} now` }
+  if (x.wait > 30) told = true;
+  const why = x.two ? ` ${x.who} side is slower.` : '';
+  return x.wait > 5400 ? `Too slow to watch now. Needs about ${span(x.wait)} of downloading first.` : `Wait about ${span(x.wait)} to avoid pauses.${why}`;
+}
+
+/* ---------- sync ---------- */
+const dur = () => !ready ? (them.file?.dur || 0) : (v.duration || 0);
+function target() { const t = S.pos + (S.playing ? Math.max(0, Date.now() - S.at) / 1000 : 0), d = dur(); return d ? Math.min(t, d) : t }
+const here = () => ready && S.playing && !v.paused ? v.currentTime : target();
+const going = () => S.playing || !!S.hold;
+function commit(playing, pos, why, hold) {
+  // Starting a moment in the future lets both sides begin together despite network delay.
+  S = {playing, pos:Math.max(0, pos), at:Date.now() + (playing ? 350 : 0), rev:S.rev + 1, by:me, hold:!!hold};
+  send({t:'state', s:S, why}); apply();
+}
+let startT = 0, jumped = 0, slow = 0, held = 0, heldAt = 0, goneOn = 0, again = 0, whole = false, best = 0, bestAt = 0;
+const LONGEST = 300; // never hold the movie longer than this, in seconds
+function apply() {
+  clearTimeout(startT); v.playbackRate = 1;
+  if (ready) {
+    const t = target();
+    if (Math.abs(v.currentTime - t) > (S.playing ? .2 : .04)) { v.currentTime = t; jumped = Date.now() }
+    if (S.playing) { const w = S.at - Date.now(); if (w > 0) { if (!v.paused) v.pause(); startT = setTimeout(startLocal, w) } else startLocal() }
+    else if (!v.paused) v.pause();
+  }
+  if (!S.playing) $('tap').hidden = true;
+  showMode();
+}
+const blocked = e => { if (e.name === 'NotAllowedError') $('tap').hidden = false };
+const startLocal = () => { if (S.playing && ready && target() < v.duration - .05) v.play().catch(blocked) };
+$('tap').onclick = () => { $('tap').hidden = true; apply() };
+
+const ahead = () => { for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + .1 && v.buffered.end(i) > v.currentTime) return v.buffered.end(i) - v.currentTime; return 0 };
+setInterval(() => {
+  // If one side runs out of downloaded video, both wait, then both carry on.
+  if (held && (held !== S.rev || !ready)) held = 0;
+  if (held) {
+    // Wait for the slower side too, and load enough that it shouldn't stop again: the rest of the movie if that's quick, otherwise the next 10 minutes.
+    const been = (Date.now() - heldAt) / 1000, x = both(), need = !x ? 0 : !x.known ? (been < 8 ? 9 : 0) : whole ? x.wait : x.soon, enough = need <= 1 || been > LONGEST;
+    // Stopping again soon after the last time asks for more each time. Browsers sometimes stop loading ahead while paused, so settle for less if nothing more comes.
+    const want = Math.min(cfg.cushion * 2 ** again, cfg.buffer - 5), a = ahead(); if (a > best + .3) { best = a; bestAt = Date.now() }
+    const still = (Date.now() - Math.max(bestAt, heldAt)) / 1000, cushion = still > 10 ? .5 : still > 5 ? Math.min(2, want) : want, other = conn?.open && same() && fresh(mate) && them.file ? mate.ahead : 99;
+    if (enough && v.readyState >= 3 && !v.seeking && (a > cushion || v.currentTime + a > v.duration - 1) && (other > 2 || been > 30)) { held = 0; goneOn = Date.now(); commit(true, v.currentTime) }
+  }
+  if (S.playing && ready && !v.paused && Date.now() > S.at && v.readyState < 3 && !v.ended) {
+    if (++slow >= 4) { slow = 0; commit(false, v.currentTime, 'is buffering, hold on', true); held = S.rev; heldAt = Date.now(); again = heldAt - goneOn < 120000 ? Math.min(3, again + 1) : 0; best = 0; bestAt = heldAt; const x = both(); whole = !!x && x.known && x.wait <= LONGEST; shareReady() }
+    return;
+  }
+  slow = 0;
+  if (S.playing && ready && !v.paused && !v.seeking && Date.now() > S.at) {
+    const d = v.currentTime - target();
+    if (Math.abs(d) > 1.2) { if (Date.now() - jumped > 2500) { v.currentTime = target() + .15; jumped = Date.now() } }
+    else v.playbackRate = Math.abs(d) < .04 ? 1 : 1 - Math.max(-.08, Math.min(.08, d * .4));
+  } else if (S.playing && ready && v.paused && !v.ended && $('tap').hidden && Date.now() > S.at + 500) startLocal();
+}, 400);
+
+// A pause we didn't ask for (headset button, phone switched apps) pauses both.
+v.addEventListener('pause', () => { if (S.playing && ready && v.paused && !v.ended && Date.now() > S.at) { track(); commit(false, v.currentTime, 'paused') } });
+v.addEventListener('ended', () => { track(); if (S.playing) commit(false, v.duration) });
+
+const can = () => ready || !!them.file;
+const toggle = () => { if (!can()) return; if (S.playing) track(); if (S.playing) commit(false, here(), 'paused'); else { const t = here(), d = dur(); commit(true, d && t > d - .5 ? 0 : t, 'pressed play') } };
+const jump = s => { if (can()) { const t = Math.max(0, Math.min(dur() || 1e9, here() + s)); commit(going(), t, `skipped to ${fmt(t)}`) } };
+$('play').onclick = toggle; $('back').onclick = () => jump(-10); $('fwd').onclick = () => jump(10);
+let drag = false;
+$('seek').oninput = () => { drag = true; paint() };
+$('seek').onchange = () => { drag = false; const t = +$('seek').value; if (can()) commit(going(), t, `skipped to ${fmt(t)}`) };
+if (navigator.mediaSession) for (const [k, f] of [['play', () => S.playing || toggle()], ['pause', () => S.playing && toggle()], ['seekbackward', () => jump(-10)], ['seekforward', () => jump(10)]]) try { navigator.mediaSession.setActionHandler(k, f) } catch {}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && room) { ping(); apply(); if (!conn && peer?.disconnected) enter() } });
+
+/* ---------- what this device remembers (kept by the program, so it survives browser clean-ups) ---------- */
+let mem = {us:null, recent:[], marks:{}, plan:[]}, dirty = new Set(), memT = 0;
+function keep(...what) { for (const k of what) dirty.add(k); clearTimeout(memT); memT = setTimeout(flush, 400) }
+function flush() {
+  clearTimeout(memT); if (!dirty.size || !helper) return;
+  const x = Object.fromEntries([...dirty].map(k => [k, mem[k]])); dirty.clear();
+  fetch('memory', {method:'POST', body:JSON.stringify(x), headers:{'x-movie-date':'1'}, keepalive:JSON.stringify(x).length < 6e4}).catch(() => {});
+}
+addEventListener('pagehide', flush);
+const key = f => `moviedate:${f.name}:${f.size}`;
+const mark = f => mem.marks[key(f)] ?? store.get(key(f));   // seconds, or "end"
+function track() {
+  if (!ready || !file || !(v.currentTime > 5)) return;
+  const d = v.duration, end = d - v.currentTime < Math.min(60, d * .05); mem.marks[key(file)] = end ? 'end' : Math.round(v.currentTime);
+  const ks = Object.keys(mem.marks); if (ks.length > 600) delete mem.marks[ks[0]];
+  if (pack && /^magnet:/.test(pack.uri)) { const f = pack.vids.find(f => f.i === chosen), n = end && upNext(); mem.recent = [{hash:pack.hash, uri:pack.uri, i:chosen, name:f.name, size:f.size, title:pack.title, ep:show() ? label(f) : '', pos:v.currentTime, dur:d, end, next:n ? {i:n.i, ep:label(n)} : null, at:Date.now()}, ...mem.recent.filter(r => r.hash !== pack.hash)].slice(0, 24) }
+  keep('marks', 'recent');
+}
+setInterval(() => { if (S.playing) track() }, 5000);
+
+/* ---------- movies and shows ---------- */
+let helper = null, torrent = null, busy = false, feed = null, url = '', probe = 0, view = 'home';
+let job = 0, pack = null, chosen = -1, turn = {n:0, by:''}, autoplay = 0, sheet = null, looks = 0;
+// pack: everything watchable in the open torrent. chosen: the file we're on. turn: who chose last, so both sides settle on one.
+// sheet: a torrent that's only being looked at. autoplay: start by itself once both sides are ready.
+const loading = t => { $('load').textContent = t };
+const note = t => { $('note').textContent = t; $('note').hidden = !t };
+const hash = u => (/btih:(\w+)/i.exec(u || '') || /^movie-file:(\w+)$/.exec(u || '') || [])[1]?.toLowerCase();
+const same = () => !!pack && !!them.magnet && pack.hash === hash(them.magnet.uri) && chosen === them.magnet.i;
+const titled = () => { const f = pack.vids.find(f => f.i === chosen); return f && show() ? `${pack.title}: ${label(f)}` : pack.title };
+const show = (p = pack) => !!p && p.vids.length > 1, numbered = p => p.vids.some(f => f.e !== null);
+const gb = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB';
+const make = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e };
+
+function setView(x) {
+  if (view === 'watch' && x !== 'watch' && going()) commit(false, here(), 'went back to the home screen');
+  if (view === 'watch' && x !== 'watch' && document.fullscreenElement) document.exitFullscreen();
+  view = x; $('app').dataset.view = x; $('home').hidden = x === 'home'; $('app').classList.remove('chat'); $('ccp').hidden = $('epp').hidden = true;
+  if (x === 'home') drawHome(); dock(); showMode();
+}
+// The phone's back button: closes whatever is on top, then goes home. Answers false when there's nothing left to close.
+window.goBack = () => {
+  if ($('set').open) $('set').close(); else if (!$('ccp').hidden || !$('epp').hidden) { $('ccp').hidden = $('epp').hidden = true; showMode() }
+  else if ($('app').classList.contains('chat')) $('shut').click(); else if (view !== 'home' && !$('app').hidden) $('home').click(); else return false; return true;
+};
+$('home').onclick = $('stop').onclick = () => { if (view === 'watch' && busy && !ready) { stopTorrent(); pack = null; chosen = -1; sendInfo() } setView('home') };
+function showMode() {
+  const f = pack?.vids.find(f => f.i === chosen), w = view === 'watch';
+  $('wait').hidden = ready; $('wtitle').textContent = f ? (show() ? label(f) : pack.title) : 'Opening…';
+  $('epbar').hidden = !show();
+  const inv = invite(); $('inv').hidden = !inv || w;
+  if (inv) { $('inv').firstChild.textContent = them.label ? `${them.name} opened “${them.label}”` : `${them.name} is opening something to watch`; $('inv').lastChild.textContent = 'Watch together' }
+  const alone = !conn?.open, waitFor = !alone && !(same() && them.file);
+  const hold = !S.playing && S.hold;
+  $('big').hidden = !(ready && w && !S.playing && $('next').hidden && $('epp').hidden && $('ccp').hidden && $('tap').hidden);
+  const x = both(), left = x && x.known ? Math.min(LONGEST, x.wait <= LONGEST ? x.wait : x.soon) : 0;
+  $('bigs').textContent = hold ? `${left > 8 ? `${x.wait > LONGEST ? 'Up to' : 'About'} ${span(left)}, so it stops less. ` : ''}Tap to play anyway.` : verdict();
+  $('bigt').textContent = hold ? (S.by === me && !(x?.two && x.who !== 'Your') ? 'Loading more of the movie' : `Loading more for ${them.name}`) : alone ? `${them.name} isn’t here. You can still watch.` : waitFor ? `${them.name} is still loading it` : here() > 1 ? `${fmt(here())}, ${them.name} is ready` : `${them.name} is ready`;
+  paint();
+}
+$('big').onclick = () => toggle();
+// Something your partner opened that you haven't.
+const invite = () => them.magnet && them.magnet.i >= 0 && !same() && !(busy && pack?.hash === hash(them.magnet.uri)) ? them.magnet : null;
+$('inv').lastChild.onclick = () => { const g = invite(); if (g) open(g.uri, g.i, g) };
+
+async function fetchLink(uri) {
+  const x = await fetch('add', {method:'POST', body:uri, headers:{'x-movie-date':'1'}}), d = await x.json(); if (!x.ok) throw Error(d.error);
+  const all = d.files.filter(f => f.video).map(f => ({...f, src:`${d.hash}-${f.i}`})), big = Math.max(...all.map(f => f.size));
+  if (!all.length) throw Error('There’s no video in this torrent.');
+  // Leave out samples and tiny extras, but keep short episodes.
+  const vids = all.filter(f => f.size > big * .04 && !/(^|[\W_])sample([\W_]|$)/i.test(f.path)), p = {uri:d.uri, hash:d.hash, subs:d.files.filter(f => f.sub).map(f => ({...f, src:`${d.hash}-${f.i}`})), vids:order(vids.length ? vids : all)};
+  const nm = tidy((p.vids.length > 1 ? d.title : p.vids[0].name.replace(/\.\w+$/, '')) || ''); p.title = nm.replace(/[ (]*\bS\d{1,2}\b.*$/i, '').replace(/[ (]+$/, '') || nm || 'Movie'; return p;
+}
+// ---- looking at a link before deciding
+$('mform').onsubmit = e => { e.preventDefault(); const x = $('magnet').value.trim(); if (x) { $('magnet').value = ''; look(x) } };
+async function look(uri) {
+  const n = ++looks; sheet = null; $('ititle').textContent = 'Opening the link…'; $('iload').textContent = 'Looking for people sharing this…'; $('iload').hidden = false; $('ibtns').replaceChildren(); $('ieps').replaceChildren(); setView('info'); $('infov').scrollTop = 0;
+  const tick = setInterval(async () => { if (n !== looks || view !== 'info') return; try { const x = await (await fetch('looking/' + hash(uri))).json(); if (n === looks && !sheet && x.peers) $('iload').textContent = `Found ${x.peers} ${x.peers === 1 ? 'person' : 'people'} sharing this, getting the details…` } catch {} }, 1500);
+  try { const p = pack && pack.hash === hash(uri) ? pack : await fetchLink(uri); if (n === looks) { sheet = p; drawSheet() } }
+  catch (e) { if (n === looks) { $('ititle').textContent = 'That didn’t open'; $('iload').textContent = e.message || 'Check that the Movie Date program is still running.'; $('ibtns').replaceChildren(make('button', {textContent:'Try again', onclick:() => look(uri)})) } }
+  finally { clearInterval(tick) }
+}
+function drawSheet() {
+  const p = sheet; if (!p) return; $('ititle').textContent = p.title; $('iload').hidden = false;
+  if (p.vids.length === 1) {
+    const f = p.vids[0], at = mark(f), k = f.src, on = inPlan(k);
+    $('iload').textContent = `${gb(f.size)}${+at > 30 ? `, you stopped at ${fmt(+at)}` : ''}`;
+    $('ibtns').replaceChildren(make('button', {className:'main', textContent:+at > 30 ? 'Continue watching' : 'Watch now', onclick:() => open(p.uri, f.i)}), make('button', {textContent:on ? 'Remove the download' : 'Download for later', onclick:() => { on ? planDrop(k) : planAdd(p, f); on ? drawSheet() : setView('home') }}));
+    $('ieps').replaceChildren(); return;
+  }
+  const next = mem.recent.find(r => r.hash === p.hash), to = next && (next.end ? next.next : {i:next.i, ep:next.ep});
+  $('iload').textContent = `${p.vids.length} ${numbered(p) ? 'episodes' : 'videos'}. Tap one to watch it, or the arrow to download it for later.`;
+  $('ibtns').replaceChildren(...(to ? [make('button', {className:'main', textContent:`${next.end ? 'Next' : 'Continue'}: ${to.ep}`, onclick:() => open(p.uri, to.i)})] : []));
+  episodes($('ieps'), p, f => open(p.uri, f.i), true);
+}
+const ARROW = '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>', TICK = '<svg viewBox="0 0 24 24"><path d="M5 13l5 5L19 7"/></svg>';
+function episodes(box, p, pick, get) {
+  box.replaceChildren(); let last;
+  for (const f of p.vids) {
+    const head = f.e === null ? (numbered(p) ? 'Extras' : '') : f.s === null ? '' : f.s === 0 ? 'Specials' : `Season ${f.s}`; if (head !== last && head) box.append(make('h3', {textContent:head})); last = head;
+    const now = p === pack && f.i === chosen, at = mark(f), b = make('button', {onclick:() => pick(f)}), got = local.get(f.src);
+    if (f.e !== null) b.append(make('b', {textContent:f.e + (f.e2 ? '–' + f.e2 : '')}));
+    b.append(make('span', {dir:'auto', textContent:f.title || (f.e === null ? f.name : `Episode ${f.e}`)}), make('small', {textContent:now ? 'Now playing' : at === 'end' ? 'Watched' : +at > 30 ? `Stopped at ${fmt(+at)}` : got ? (got.got >= 1 ? 'Downloaded' : `Downloading ${Math.floor(got.got * 100)}%`) : gb(f.size)}));
+    if (now) b.setAttribute('aria-current', 'true'); const row = make('div', {className:'ep'}, b);
+    if (get) { const on = inPlan(f.src), g = make('button', {className:'get', title:on ? 'Remove the download' : 'Download for later', innerHTML:on ? TICK : ARROW, onclick:() => { inPlan(f.src) ? planDrop(f.src) : planAdd(p, f); const y = $('infov').scrollTop; drawSheet(); $('infov').scrollTop = y }}); g.ariaLabel = `${g.title}: ${label(f)}`; g.setAttribute('aria-pressed', on); row.append(g) }
+    box.append(row);
+  }
+}
+// ---- opening something to watch. With "theirs" we're joining the partner's choice; without it, it's ours and they follow.
+async function open(uri, i, theirs) {
+  if (/^movie-file:/.test(uri)) return watchFile(hash(uri), theirs);
+  if (pack?.hash === hash(uri) && chosen === i && (ready || busy)) return setView('watch');
+  if (S.playing && ready) commit(false, here());
+  const keepPack = pack?.hash === hash(uri) ? pack : sheet?.hash === hash(uri) ? sheet : null;
+  stopTorrent(); if (!keepPack) { pack = null; chosen = -1 } ready = false; v.pause();
+  const n = ++job; busy = true; loading('Looking for people sharing this…'); setView('watch');
+  try {
+    const p = keepPack || await fetchLink(uri); if (n !== job) return; pack = p;
+    const now = them.magnet && hash(them.magnet.uri) === pack.hash && them.magnet.i === i ? them.magnet : theirs, f = pack.vids.find(f => f.i === i) || pack.vids[0];
+    await episode(f, now);
+  } catch (e) { if (n === job) fail(e) }
+}
+async function episode(f, theirs, auto) {
+  autoplay = 0; track(); $('epp').hidden = true;
+  if (theirs) turn = {n:theirs.n || 0, by:theirs.by || ''};
+  else {
+    turn = {n:Math.max(turn.n, them.magnet?.n || 0) + 1, by:me};
+    commit(false, 0, `opened ${show() ? label(f) : pack.title}`.slice(0, 60));
+    if (auto) autoplay = S.rev;
+  }
+  chosen = f.i; stopTorrent(); ready = false; v.pause(); clearSubs(); note(''); sendInfo(); if (view !== 'watch') setView('watch');
+  const n = job; await openTorrent(f).catch(e => { if (n + 1 === job || n === job) fail(e) });
+}
+function follow() {
+  const g = them.magnet; if (!g || g.i < 0 || !helper) return;
+  const newer = g.n > turn.n || (g.n === turn.n && g.by > turn.by); if (!newer) return;
+  if (pack && hash(g.uri) === pack.hash) {
+    const f = pack.vids.find(f => f.i === g.i); if (!f) return;
+    if (f.i === chosen && (ready || busy)) { turn = {n:g.n, by:g.by}; return }
+    toast(`${them.name} opened ${show() ? label(f) : pack.title}`); return episode(f, g);
+  }
+  // Something you've already watched or downloaded opens by itself. Anything new waits for you to say yes.
+  const h = hash(g.uri), b = /^movie-file:/.test(g.uri) && boxes.get(h);
+  if (b ? b.mine || b.state === 'done' : mem.recent.some(r => r.hash === h) || inPlan(`${h}-${g.i}`)) { toast(`${them.name} opened something to watch`); open(g.uri, g.i, g) }
+  else if (view !== 'home') toast(`${them.name} opened something new. It’s on your home screen.`);
+}
+const upNext = () => show() ? pack.vids[pack.vids.findIndex(f => f.i === chosen) + 1] : null;
+$('next').onclick = () => { const f = upNext(); if (f) episode(f, null, true) };
+$('epbar').onclick = () => { const o = $('epp').hidden; $('ccp').hidden = true; $('epp').hidden = !o; if (o) { const l = make('div', {className:'eps'}); episodes(l, pack, f => { if (f.i === chosen && ready) { $('epp').hidden = true; showMode() } else episode(f) }); $('epp').replaceChildren(head(numbered(pack) ? 'Episodes' : 'Videos', $('epp')), l); l.querySelector('[aria-current]')?.scrollIntoView({block:'center'}) } wake(); showMode() };
+const head = (t, box) => make('div', {className:'hd'}, make('h2', {textContent:t}), make('button', {className:'quiet', textContent:'Close', onclick:() => { box.hidden = true; showMode() }}));
+setInterval(() => {
+  if (!autoplay) return; if (S.rev !== autoplay) return void (autoplay = 0);
+  if (ready && (!conn?.open || (same() && them.file?.name === file.name))) { autoplay = 0; commit(true, S.pos) }
+}, 300);
+const fail = e => { busy = false; loading(e.message || 'Something went wrong. Check that the Movie Date program is still running.'); showMode() };
+function stopTorrent() { job++; busy = false; feed?.abort(); feed = null; torrent = null; $('net').hidden = true }
+async function openTorrent(f) {
+  const n = ++job; busy = true; loading('Opening…'); showMode();
+  const info = await fetch('probe/' + f.src).then(async x => { const y = await x.json(); if (!x.ok) throw Error(y.error); return y });
+  if (n !== job) return;
+  file = {name:f.name, size:f.size};
+  const ok = i => /^(h264|vp8|vp9|av1)$/.test(i.video) && !(i.video === 'h264' && i.ten) && i.audio.length < 2 && i.audio.every(a => /^(aac|mp3|opus|vorbis)$/.test(a.codec)) && /mp4|webm/.test(i.box) && !/\.mkv$/i.test(f.name);
+  torrent = {uri:pack.uri, i:f.i, src:f.src, info, a:0, s:null}; torrent.easy = !info?.video || ok(info);
+  // The audio and subtitle languages you chose last time are used again when this movie has them.
+  const us = mem.us || {}, a = info?.audio?.find(a => a.lang && a.lang === us.audio); if (a) torrent.a = a.n;
+  const s = us.sub && info?.subs?.filter(s => s.text && s.lang === us.sub).sort((a, b) => a.forced - b.forced)[0]; if (s) { torrent.s = s.n; sub = {kind:'in', id:s.n} }
+  // In a show, offer only this episode's subtitle files when they can be told apart.
+  const stem = f.name.replace(/\.\w+$/, '').toLowerCase(), fits = pack.subs.filter(x => { const p = parse(x); return x.path.toLowerCase().includes(stem) || (f.e !== null && p.e === f.e && (p.s ?? f.s) === f.s) }); torrent.files = fits.length ? fits : pack.subs;
+  $('net').hidden = !/^magnet:/.test(pack.uri); load();
+}
+// Straight into the browser when it can, otherwise through the converter (which is also what hands us built-in subtitles).
+function load() { torrent.direct = torrent.easy && !cfg.always && torrent.s === null; if (torrent.direct) { ready = false; ms = null; sb = null; v.src = 'raw/' + torrent.src; v.load() } else openMse() }
+stage.ondragover = e => e.preventDefault();
+stage.ondrop = e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.(srt|vtt)$/i.test(f.name)) loadSubs(f); else offer(e.dataTransfer.files) };
+v.onloadedmetadata = () => {
+  ready = true; busy = false; loading(''); clearTimeout(probe); probe = 0;
+  const saved = +mark(file) || 0;
+  if ((S.rev === 0 || (turn.by === me && !S.playing && S.pos === 0)) && saved > 30 && saved < v.duration - 60) { commit(false, saved); if (autoplay) autoplay = S.rev }
+  sendInfo(); apply(); showMode();
+  if (!v.videoWidth) note('This browser can’t show the picture in this file. Try Chrome or Edge, or set “Convert the video” to Always in Settings.');
+};
+v.onerror = () => { if (!v.getAttribute('src')) return; if (torrent?.direct && torrent.info?.video) { torrent.easy = false; return openMse() } ready = false; file = null; sendInfo(); fail(Error('This browser can’t play that file. Look for an MP4 or H.264 version.')) };
+v.addEventListener('playing', () => { if (!probe) probe = setTimeout(() => { if (v.webkitAudioDecodedByteCount === 0 && !v.paused) note('No sound found in this file. If it should have sound, look for another version.') }, 4000) });
+
+// Reads "S01E02", "1x02", "Season 1/02 - Title", "Episode 2" and similar out of a file's path.
+const tidy = x => x.replace(/[ ._([-]*(?<![a-z0-9])(2160p|1080[pi]|720p|480p|4k|uhd|web[ ._-]?(dl|rip)?|blu[ ._-]?ray|b[dr]rip|dvd(rip)?|hdtv|[xh][ ._]?26[45]|hevc|xvid|repack|proper|multi)(?![a-z0-9]).*$/i, '').replace(/\[[^\]]*\]/g, ' ').replace(/[._]+/g, ' ').replace(/^[\s-]+|[\s-]+$/g, '').replace(/\s+/g, ' ');
+function parse(f) {
+  const base = f.name.replace(/\.\w+$/, ''), dir = f.path.slice(0, -f.name.length);
+  let m, s = null, e = null, rest = base;
+  if (m = /(?:^|[^a-z0-9])s(\d{1,2})[ ._-]*e(\d{1,3})(?:(?:[ ._-]*e|-)(\d{1,3})(?![\dpi]))?/i.exec(base)) { s = +m[1]; e = +m[2]; rest = base.slice(m.index + m[0].length) }
+  else if (m = /(?:^|\D)(\d{1,2})x(\d{2,3})(?!\d)/i.exec(base)) { s = +m[1]; e = +m[2]; rest = base.slice(m.index + m[0].length) }
+  else if (m = /(?:^|[^a-z])(?:episode|ep?)[ ._-]*(\d{1,3})(?!\d)/i.exec(base) || /^\[[^\]]*\].*? - (\d{1,3})(?!\d)/.exec(base) || /^(\d{1,3})(?=[ ._-])/.exec(base)) { e = +m[1]; rest = base.slice(m.index + m[0].length) }
+  if (e !== null && s === null) { const d = /(?:season|saison|\bs)[ ._-]*(\d{1,2})(?!\d)/i.exec(dir); s = d ? +d[1] : null }
+  return {...f, s, e, e2:m && +m[3] > e ? +m[3] : null, title:tidy(rest) || (e === null ? base : '')};
+}
+const order = a => a.map(parse).sort((a, b) => (a.e === null) - (b.e === null) || (a.s === 0 ? 999 : a.s ?? 0) - (b.s === 0 ? 999 : b.s ?? 0) || (a.e ?? 0) - (b.e ?? 0) || a.path.localeCompare(b.path, undefined, {numeric:true}));
+const label = f => f.e === null ? f.title : `${f.s === null ? 'Episode ' : `S${f.s} E`}${f.e}${f.e2 ? '–' + f.e2 : ''}${f.title ? ': ' + f.title : ''}`;
+
+
+/* ---------- downloads for later: the list is shared, each device downloads its own copy ---------- */
+let shelf = [], local = new Map(), theirs = new Map(), sent = '';   // progress here, and on the other side
+const inPlan = k => local.has(k);
+const live = () => mem.plan.filter(x => !x.gone);
+async function dl(x, on, keepIt) {
+  if (on) local.set(x.k, local.get(x.k) || {got:0, looking:true}); else local.delete(x.k); drawHome();
+  try { const r = await fetch('plan', {method:'POST', body:JSON.stringify({uri:x.uri, i:x.i, on, keep:!!keepIt}), headers:{'x-movie-date':'1'}}), d = await r.json(); if (!r.ok) throw Error(d.error); took(d) }
+  catch (e) { if (on) local.delete(x.k); toast(e.message || 'That didn’t work.'); drawHome() }
+}
+function planAdd(p, f) {
+  const x = {k:f.src, uri:p.uri, i:f.i, hash:p.hash, title:p.title, ep:show(p) ? label(f) : '', size:f.size, by:me, at:Date.now()};
+  mem.plan = [...mem.plan.filter(y => y.k !== x.k), x]; keep('plan'); send({t:'plan', list:[x]}); dl(x, true); toast(conn?.open ? `Added for both of you` : `${them.name} will see it next time`);
+}
+function planDrop(k) {
+  const x = mem.plan.find(y => y.k === k), y = {...x, k, gone:true, at:Date.now()}; mem.plan = [...mem.plan.filter(z => z.k !== k), y].slice(-80); keep('plan'); if (x) send({t:'plan', list:[y]});
+  const m = /^(\w+)-(\d+)$/.exec(k); dl({k, uri:x?.uri || `magnet:?xt=urn:btih:${m[1]}`, i:+m[2]}, false, true); if (shelf.some(y => y.k === k)) toast('Off the list. The movie is still saved on this device.');
+}
+function planGot(list) {
+  let fresh = null;
+  for (const x of list.slice(0, 80)) {
+    if (!x || !/^[a-f0-9]{40}-\d{1,5}$/.test(x.k) || !/^magnet:\?/.test(x.uri) || !x.uri.toLowerCase().includes(x.k.slice(0, 40))) continue;
+    const y = {k:x.k, uri:str(x.uri, 8e3), i:+x.k.slice(41), hash:x.k.slice(0, 40), title:str(x.title, 120), ep:str(x.ep, 120), size:num(x.size), by:str(x.by, 10), at:Math.min(num(x.at), Date.now() + 6e4), gone:!!x.gone}, mine = mem.plan.find(z => z.k === y.k);
+    if (mine && mine.at >= y.at) continue;
+    mem.plan = [...mem.plan.filter(z => z.k !== y.k), y]; if (y.gone) { if (local.has(y.k) && pack?.vids.find(f => f.i === chosen)?.src !== y.k) dl(y, false, true) } else if (!mine || mine.gone) { fresh = y; if (mem.us?.auto) dl(y, true) }
+  }
+  keep('plan'); if (fresh) toast(`${them.name} added ${fresh.title} for later`); drawHome();
+}
+function took(d) {
+  shelf = d.saved || [];
+  local = new Map(d.list.map(x => [x.k, x])); const p = Object.fromEntries(d.list.map(x => [x.k, Math.floor(x.got * 100)])), s = JSON.stringify(p); if (s !== sent && conn?.open) { sent = s; send({t:'prog', p}) }
+  const left = d.list.filter(x => x.got < 1); try { phone?.busy(left.length > 0) } catch {}
+  if (d.trouble && left.length) note(d.trouble); if (view === 'home') drawHome();
+}
+setInterval(async () => { if (!helper || (!local.size && !live().length && !(cfg.library && view === 'home'))) return; try { took(await (await fetch('ready')).json()) } catch {} }, 2500);
+
+/* ---------- home ---------- */
+const rows = new Map();
+// Rows are updated in place, so a button never disappears from under your finger while numbers change.
+function row(box, id, shape, build) { let r = rows.get(id); if (!r || r.shape !== shape) { const el = make('div', {className:'item'}), set = build(el); r?.el.replaceWith(el); rows.set(id, r = {el, set, shape}) } return r }
+function lay(box, list) { const els = list.map(r => r.el); if (els.length !== box.childElementCount || els.some((e, i) => box.children[i] !== e)) box.replaceChildren(...els) }
+const line = (h, title, ep) => { h.textContent = ep ? `${title}: ${ep}` : title; h.dir = 'auto' };
+function drawHome() {
+  if (view !== 'home') return; const here = !!conn?.open;
+  const seat = mem.us?.seat ? 2 : 1, other = 3 - seat; $('w' + seat).classList.add('here'); $('w' + other).classList.toggle('here', here); $('n' + seat).textContent = myName.slice(0, 9); $('n' + other).textContent = them.known ? them.name.slice(0, 9) : '';
+  $('hi').textContent = here ? `${them.name} is here` : them.known ? `Waiting for ${them.name}` : 'Your room is ready';
+  $('hisub').textContent = here ? 'Pick something, and you’ll start at the same second.' : them.known ? 'You can get a movie ready while you wait.' : `Your partner joins with the code ${pretty(room)}`;
+  const plan = live().sort((a, b) => b.at - a.at), rec = mem.recent.filter(r => !r.end || r.next).filter(r => !(pack?.hash === r.hash && ready)).slice(0, 8);
+  const cur = pack && ready ? [row($('recent'), 'now', pack.hash + chosen, el => {
+    const h = make('h3'), p = make('p'), g = make('progress', {max:1}); el.append(h, p, g, make('div', {className:'act'}, make('button', {className:'main', textContent:'Back to movie', onclick:() => setView('watch')})));
+    return () => { line(h, pack.title, show() ? label(pack.vids.find(f => f.i === chosen)) : ''); p.textContent = `Open now, at ${fmt(here1())}`; g.value = here1() / (dur() || 1) } })] : [];
+  const later = plan.map(x => { const mine = local.get(x.k), t = theirs.get(x.k), shape = [!!mine, x.ep, x.title].join(); const r = row($('later'), 'p' + x.k, shape, el => {
+    const h = make('h3'), p = make('p'), two = make('div', {className:'two'}), mk = () => [make('span'), make('progress', {max:100}), make('span')], a = mk(), b = mk(); two.append(...a, ...b); line(h, x.title, x.ep);
+    el.append(h, p, two, make('div', {className:'act'}, ...(mine ? [] : [make('button', {textContent:'Download here', onclick:() => dl(x, true)})]), make('button', {className:'main', textContent:'Watch', onclick:() => open(x.uri, x.i)}), make('button', {className:'quiet icon', ariaLabel:`Remove ${x.title}`, title:'Remove for both of you', innerHTML:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick:() => planDrop(x.k)})));
+    return (x, m, t) => {
+      const pct = m ? Math.floor(m.got * 100) : 0, both = pct === 100 && t === 100;
+      p.textContent = both ? 'Ready on both sides' : m && pct < 100 ? (m.looking ? `${gb(x.size)}, looking for people sharing it…` : m.waiting ? `${gb(x.size)}, waits while you watch` : `${gb(x.size)}${m.down > 2e4 ? `, ${speedOf(m.down)}${eta(x.size * (1 - m.got) / m.down)}` : m.peers ? '' : ', nobody is sharing it right now'}`) : gb(x.size);
+      two.hidden = both; for (const [q, name, n] of [[a, 'You', m ? pct : null], [b, them.name, t ?? null]]) { q[0].textContent = name; q[1].value = n || 0; q[1].className = n === 100 ? 'full' : ''; q[2].textContent = n === null ? '–' : n === 100 ? 'Ready' : `${n}%` }
+    } }); r.set(x, mine, t); return r });
+  const old = rec.map(x => { const r = row($('recent'), 'r' + x.hash, [x.end, x.i, x.ep, x.next?.i].join(), el => {
+    const h = make('h3'), p = make('p'), g = make('progress', {max:1}); line(h, x.title, x.end ? x.next.ep : x.ep); el.append(h, p, g, make('div', {className:'act'}, make('button', {className:'main', textContent:x.end ? 'Next episode' : 'Continue', onclick:() => open(x.uri, x.end ? x.next.i : x.i)}), make('button', {className:'quiet icon', ariaLabel:`Forget ${x.title}`, title:'Remove from this list', innerHTML:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick:() => { mem.recent = mem.recent.filter(r => r.hash !== x.hash); keep('recent'); drawHome() }})));
+    return x => { p.textContent = x.end ? `You finished ${x.ep}` : `Stopped at ${fmt(x.pos)}, ${fmt(x.dur - x.pos)} left`; g.hidden = x.end; g.value = x.pos / (x.dur || 1) } }); r.set(x); return r });
+  // Finished movies in the folder that aren't already listed above.
+  const kept = shelf.filter(x => !plan.some(y => y.k === x.k)).sort((a, b) => b.at - a.at).map(x => { const r = row($('saved'), 's' + x.k, 'saved', el => {
+    const h = make('h3'), p = make('p'), f = parse({name:x.name, path:x.path}), nm = tidy((x.many ? x.title : x.name.replace(/\.\w+$/, '')) || '') || x.name; line(h, x.many ? nm.replace(/[ (]*\bS\d{1,2}\b.*$/i, '') || nm : nm, x.many ? label(f) : ''); p.textContent = gb(x.size);
+    el.append(h, p, make('div', {className:'act'}, make('button', {className:'main', textContent:'Watch', onclick:() => open(x.uri, x.i)}), make('button', {textContent:'Delete', onclick:e => { const b = e.target; if (b.dataset.sure) { if (pack?.vids.find(f => f.i === chosen)?.src === x.k) { track(); if (going()) commit(false, here()); stopTorrent(); pack = null; chosen = -1; ready = false; sendInfo() } shelf = shelf.filter(y => y.k !== x.k); return dl(x, false) } b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Delete' }, 4000) }})));
+    return () => {} }); return r });
+  lay($('saved'), kept); $('savedv').hidden = !kept.length;
+  for (const r of cur) r.set(); lay($('later'), later); lay($('recent'), [...cur, ...old]); $('laterv').hidden = !later.length; $('recentv').hidden = !cur.length && !old.length; $('empty').hidden = !!(later.length || kept.length || cur.length || old.length);
+}
+const here1 = () => here(), speedOf = n => n > 1e6 ? `${(n / 1e6).toFixed(1)} MB/s` : `${Math.round(n / 1e3)} KB/s`, eta = s => s < 90 ? ', almost done' : s < 5400 ? `, about ${Math.round(s / 60)} min left` : s < 2e5 ? `, about ${Math.round(s / 3600)} hours left` : '';
+
+// ---- settings: kept by the program on this device, so each of you can have your own
+const speed = n => n >= 1000 ? `${n / 1000} MB/s` : `${n} KB/s`;
+const PRE = {Balanced:{}, 'Slow internet':{buffer:120, cushion:20, conns:100, up:50}, 'Save space':{cache:1000, buffer:30, conns:35, up:50, size:720, speed:'ultrafast'}, 'Fast internet':{buffer:60, cushion:3, conns:150, up:1000}};
+const FIELDS = [
+  ['Storage'],
+  ['cache', 'Cache size', 'How much of what you’re watching stays on this device. Movies downloaded for later are always kept whole.', [0, 500, 1000, 2000, 4000, 8000], n => n ? gb(n * 1e6) : 'Whole movie'],
+  ['keep', 'After closing the app', 'Keeping it means the same movie opens faster next time.', [0, 1], n => n ? 'Keep movie' : 'Delete it'],
+  ['save', 'Finished movies', 'Keep movies you watched in the cashed_movies folder, as normal files. Downloads for later are always kept.', [1, 0], n => n ? 'Keep them' : 'Don’t keep'],
+  ['Playback'],
+  ['buffer', 'Buffer size', 'How far ahead to load into the player. More helps on unsteady internet and uses more memory.', [15, 30, 45, 60, 90, 120], n => `${n} seconds`],
+  ['cushion', 'Wait after buffering', 'How much to load before playing again. More means fewer stops, but each one is longer.', [3, 6, 10, 20, 30], n => `${n} seconds`],
+  ['Download'],
+  ['conns', 'Connections', 'More can find the movie faster. Fewer is easier on weak routers and phones.', [20, 35, 55, 100, 150, 200], n => `Up to ${n}`],
+  ['down', 'Download limit', 'Leave some internet for other people at home.', [0, 500, 1000, 2000, 5000, 10000], n => n ? speed(n) : 'No limit'],
+  ['up', 'Upload limit', 'What you share back. Too low can slow your own download.', [20, 50, 250, 1000, 5000, 0], n => n ? speed(n) : 'No limit'],
+  ['Video conversion'],
+  ['always', 'Convert the video', 'Only needed for formats this device can’t show. Try Always if the picture is black or broken.', [0, 1], n => n ? 'Always' : 'When needed'],
+  ['size', 'Largest picture', 'Used only while converting. Smaller stutters less.', [480, 720, 1080, 2160], n => n === 2160 ? '4K' : `${n}p`],
+  ['speed', 'Conversion quality', 'Used only while converting. Lower is easier on the device.', ['ultrafast', 'superfast', 'veryfast', 'fast'], n => ({ultrafast:'Lowest', superfast:'Low', veryfast:'Medium', fast:'High'})[n]]
+];
+const preset = k => ({...cfg.defaults, ...PRE[k], keep:cfg.keep, save:cfg.save, always:cfg.always});
+function drawSettings() {
+  const top = $('setl').scrollTop, hit = Object.keys(PRE).find(k => Object.entries(preset(k)).every(([a, b]) => cfg[a] === b));
+  const pre = make('div', {id:'pre'}, ...Object.keys(PRE).map(k => { const b = make('button', {type:'button', textContent:k, onclick:() => save(preset(k))}); b.setAttribute('aria-pressed', k === hit); return b }));
+  const rows = FIELDS.filter(f => f[0] !== 'save' || cfg.library).map(([k, name, hint, list, show]) => name ? make('label', {}, make('span', {textContent:k === 'keep' && cfg.library ? 'Unfinished movies, after closing' : name}), make('small', {textContent:hint}), make('select', {id:'set-' + k, onchange:e => save({[k]:list[e.target.selectedIndex]})}, ...list.map(n => new Option(show(n), n, false, cfg[k] === n)))) : make('h3', {textContent:k}));
+  const lib = cfg.library ? [make('div', {className:'us'}, make('span', {textContent:`Saved movies: ${cfg.kept ? gb(cfg.kept) : 'none yet'}`}), make('small', {textContent:cfg.library}), make('button', {type:'button', textContent:'Open folder', onclick:() => fetch('library', {method:'POST', headers:{'x-movie-date':'1'}}).catch(() => {})}))] : [];
+  const disk = make('div', {id:'disk'}, make('p', {textContent:`Movies in use: ${cfg.used ? gb(cfg.used) : 'none'}.${cfg.free ? ` Free space: ${gb(cfg.free)}.` : ''}`}), make('button', {type:'button', id:'wipe', textContent:'Clear cache', onclick:() => post('clear')}));
+  rows.splice(FIELDS.filter(f => f[0] !== 'save' || cfg.library).findIndex(f => f[0] === 'Playback'), 0, disk, ...lib);
+  const auto = make('select', {id:'set-auto', onchange:e => { remind('auto', e.target.selectedIndex); if (mem.us.auto) for (const x of live()) if (!local.has(x.k)) dl(x, true) }}, new Option('Ask me first'), new Option('Download it too')); auto.selectedIndex = mem.us?.auto ? 1 : 0;
+  const seat = make('select', {id:'set-seat', onchange:e => { remind('seat', e.target.selectedIndex); send({t:'seat', x:1 - e.target.selectedIndex}); drawHome() }}, new Option('Left'), new Option('Right')); seat.selectedIndex = mem.us?.seat ? 1 : 0;
+  const us = [make('h3', {textContent:'The two of you'}),
+    make('label', {}, make('span', {textContent:'Your name'}), make('small', {textContent:'What your partner sees.'}), make('input', {type:'text', id:'set-name', maxLength:20, value:myName, onchange:e => { const x = e.target.value.trim(); if (x) { myName = x; remind('name', x); sendInfo(); drawHome() } }})),
+    make('div', {className:'us'}, make('span', {textContent:`Room code: ${pretty(room)}`}), make('small', {textContent:'Needed only when one of you sets up a new device.'}), make('button', {type:'button', textContent:'Copy', onclick:copyCode})),
+    make('label', {}, make('span', {textContent:'Your seat'}), make('small', {textContent:'Where you sit in the picture on the home screen.'}), seat),
+    make('label', {}, make('span', {textContent:`When ${them.name} adds a movie`}), make('small', {textContent:'“Ask me first” is safer on mobile data.'}), auto),
+    make('div', {className:'us'}, make('span', {textContent:'Leave this room'}), make('small', {textContent:'To start over with a new code. Your movies and history stay.'}), make('button', {type:'button', textContent:'Leave', onclick:e => { if (e.target.dataset.sure) return leave(); e.target.dataset.sure = 1; e.target.textContent = 'Tap again to leave' }}))];
+  $('setl').replaceChildren(...(room ? us : []), make('h3', {textContent:'Playback on this device'}), pre, ...rows); $('setl').scrollTop = top;
+}
+async function post(where, x = {}) {
+  try { cfg = await (await fetch(where, {method:'POST', body:JSON.stringify(x), headers:{'x-movie-date':'1'}})).json(); drawSettings() }
+  catch { toast('Couldn’t save. Check that the Movie Date program is still running.') }
+}
+async function save(x) {
+  const was = cfg, id = document.activeElement?.id; await post('settings', x); if (id) $(id)?.focus();
+  // Conversion changes need the movie reopened at the same spot.
+  if (torrent?.info && ready && (was.always !== cfg.always || (!torrent.direct && torrent.converting && (was.size !== cfg.size || was.speed !== cfg.speed)))) {
+    feed?.abort(); loading('Applying settings…'); load();
+  }
+}
+$('setb').onclick = async () => { try { cfg = await (await fetch('settings')).json() } catch {} drawSettings(); $('set').showModal(); $('setl').scrollTop = 0 };
+$('set').onclick = e => { if (e.target === $('set')) $('set').close() };
+
+// Files the browser can't open directly are repackaged by the helper and fed in here, on the movie's own timeline.
+let ms = null, sb = null;
+function openMse() {
+  ready = false; showMode(); ms = new MediaSource(); sb = null;
+  const mine = ms; if (url) URL.revokeObjectURL(url); v.src = url = URL.createObjectURL(ms);
+  ms.addEventListener('sourceopen', () => { if (mine === ms && !sb) { ms.duration = torrent.info.dur; run(S.rev ? target() : 0) } });
+}
+const nap = t => new Promise(f => setTimeout(f, t));
+const idle = b => b.updating ? new Promise(f => b.addEventListener('updateend', f, {once:true})) : 0;
+const has = t => { for (let i = 0; i < v.buffered.length; i++) if (t >= v.buffered.start(i) - .05 && t < v.buffered.end(i) - .2) return true; return false };
+// Stopping a buffer while it's deleting old video is an error, so wait for that to finish first.
+async function quiet(m) { for (let i = 0; i < 20; i++) { if (sb && m.readyState === 'open') try { sb.abort() } catch { await idle(sb); continue } if (sb) await idle(sb); return } }
+let retries = 0;
+async function run(t, clear) {
+  feed?.abort(); const c = feed = new AbortController(), {info, src, a} = torrent, m = ms, live = () => feed === c && ms === m;
+  try {
+    if (sb) { await quiet(m); if (clear && live()) { sb.remove(0, Infinity); await idle(sb) } }
+    if (!live()) return;
+    const hv = info.video === 'hevc' ? (info.ten ? 'hvc1.2.4.L150.90' : 'hvc1.1.6.L150.90') : '', yes = x => MediaSource.isTypeSupported(`video/mp4; codecs="${x}, mp4a.40.2"`);
+    let codec = {vp9:info.ten ? 'vp09.02.40.10' : 'vp09.00.40.08', av1:info.ten ? 'av01.0.09M.10' : 'av01.0.09M.08', hevc:hv}[info.video];
+    const convert = !!cfg.always || (info.video === 'h264' ? info.ten : !codec || !yes(codec));
+    if (convert && !cfg.always && !torrent.told) { torrent.told = 1; note('This browser can’t show this video format, so your computer is converting it live. If it stutters, lower the picture size in Settings, or look for an H.264 version.') }
+    torrent.converting = convert; const k = torrent.s !== null ? rand(20) : ''; if (k) listen(k, c.signal, torrent);
+    const res = await fetch(`mse/${src}?ss=${Math.max(0, t - 1).toFixed(3)}&a=${a}&x=${convert ? 1 : 0}${hv ? '&tag=hvc1' : ''}${k ? `&s=${torrent.s}&k=${k}` : ''}`, {signal:c.signal}), rd = res.body.getReader();
+    let head = new Uint8Array(0), got = !!sb;
+    for (;;) {
+      const {done, value} = await rd.read(); if (!live()) return;
+      if (done) { if (!sb) throw Error('Couldn’t read this video.'); await idle(sb); if (live() && m.readyState === 'open') m.endOfStream(); return }
+      let chunk = value;
+      if (!got) {
+        const j = new Uint8Array(head.length + value.length); j.set(head); j.set(value, head.length); head = j;
+        if (convert || info.video === 'h264') {
+          let k = -1; for (let q = 0; q < j.length - 8; q++) if (j[q] === 97 && j[q+1] === 118 && j[q+2] === 99 && j[q+3] === 67) { k = q; break }
+          if (k < 0) { if (j.length > 5e6) throw Error('Couldn’t read this video.'); continue }
+          codec = 'avc1.' + [...j.slice(k + 5, k + 8)].map(x => x.toString(16).padStart(2, '0')).join('');
+        }
+        sb = m.addSourceBuffer(`video/mp4; codecs="${codec}${info.audio.length ? ', mp4a.40.2' : ''}"`); got = true; chunk = j;
+      }
+      for (let p = 0; p < chunk.length; p += 1e6) for (;;) {
+        await idle(sb); if (!live()) return;
+        try { sb.appendBuffer(chunk.subarray(p, p + 1e6)); break } catch (e) { if (e.name !== 'QuotaExceededError') throw e; if (v.currentTime > 12) sb.remove(0, v.currentTime - 10); await nap(500) }
+      }
+      await idle(sb); retries = 0;
+      while (live() && ahead() > cfg.buffer) await nap(300);
+      if (live() && v.currentTime > 70 && v.buffered.length && v.buffered.start(0) < v.currentTime - 60) { sb.remove(0, v.currentTime - 30); await idle(sb) }
+      if (!live()) return;
+    }
+  } catch (e) { if (e.name !== 'AbortError' && live()) { console.warn('Loading stopped:', e.name, e.message);
+    if (ready && retries++ < 5) { await nap(1000); if (live()) run(has(v.currentTime) ? v.currentTime + ahead() : v.currentTime) }
+    else if (ready) note('Loading stopped. Skip back 10 seconds to retry.'); else { torrent = null; fail(e) } } }
+}
+let sk = 0;
+v.addEventListener('seeking', () => { if (torrent && !torrent.direct && sb) { clearTimeout(sk); sk = setTimeout(() => { if (torrent && !has(v.currentTime)) run(v.currentTime) }, 120) } });
+setInterval(async () => {
+  if (!helper || view !== 'watch' || (!torrent && !busy) || /^movie-file/.test(pack?.uri || '') || copying) return;
+  try {
+    const on = ready && v.duration > 0, x = await (await fetch('stat' + (on ? `?at=${v.currentTime.toFixed(1)}&ahead=${ahead().toFixed(1)}&dur=${v.duration.toFixed(1)}` : ''))).json(); report(on ? x : null); if (x.peers === undefined) { if (busy && pack === null) loading('Looking for people sharing this…'); if (x.trouble && torrent) { note(x.trouble); $('net').hidden = true } return }
+    const t = `${x.peers} ${x.peers === 1 ? 'person' : 'people'} sharing, ${(x.down / 1e6).toFixed(1)} MB/s`;
+    $('net').textContent = x.limit ? `${gb(x.used)} of ${gb(x.limit)} used, ${t}` : x.got >= 1 ? 'Downloaded' : `${Math.floor(x.got * 100)}% downloaded, ${t}`;
+    if (x.got < 1 && ready && conn?.open && same() && fresh(mate)) $('net').textContent += `. ${them.name} has ${Math.round(mate.ahead)} sec loaded`;
+    if (busy && torrent) loading(x.peers ? `Getting the movie: ${t}` : 'Looking for people sharing this movie…');
+  } catch {}
+}, 1500);
+function report(x) { mine = x && x.wait !== undefined ? {ok:true, known:x.known, wait:x.wait, soon:x.soon, small:x.small, ahead:ahead(), speed:x.speed, at:Date.now()} : NONE; shareReady() }
+function shareReady() { send({t:'buf', ok:mine.ok, known:mine.known, wait:mine.wait, soon:mine.soon, ahead:ready ? ahead() : 0, speed:mine.speed}) }
+
+/* ---------- subtitles and audio ---------- */
+let cues = [], subOff = 0, subText = '', ownSubs = false, sub = {kind:'off', id:0}, seenCue = new Set();
+const sendSubs = () => { if (subText) send({t:'subs', x:subText}) };
+function clearSubs() { cues = []; seenCue = new Set(); subText = ''; ownSubs = false; subOff = 0; sub = {kind:'off', id:0} }
+const LANGS = new Intl.DisplayNames(['en'], {type:'language'}), lang = x => { try { return x && x !== 'und' ? LANGS.of(x) : '' } catch { return x } };
+$('cc').onclick = () => { const o = $('ccp').hidden; $('epp').hidden = true; $('ccp').hidden = !o; if (o) drawTracks(); wake(); showMode() };
+function drawTracks() {
+  const box = $('ccp'), t = torrent, i = t?.info, opts = (list) => make('div', {className:'opts'}, ...list.map(([x, on, f, off]) => { const b = make('button', {textContent:x, onclick:f, disabled:!!off, dir:'auto'}); b.setAttribute('aria-pressed', on); return b })), top = box.scrollTop;
+  const inside = (i?.subs || []).filter(s => s.text), pics = (i?.subs || []).length - inside.length, is = (k, id) => sub.kind === k && sub.id === id;
+  box.replaceChildren(head('Subtitles', box),
+    opts([['Off', sub.kind === 'off', () => { clearSubs(); if (t) { t.s = null } remind('sub', ''); drawTracks() }],
+      ...(sub.kind === 'them' ? [[`Shared by ${them.name}`, true, () => {}]] : []),
+      ...inside.map(s => [[lang(s.lang) || `Subtitles ${s.n + 1}`, s.title && s.title.toLowerCase() !== lang(s.lang).toLowerCase() ? s.title : '', s.forced ? 'only foreign parts' : ''].filter(Boolean).join(', '), is('in', s.n), () => inner(s)]),
+      ...(t?.files || []).map(s => [s.name, is('tor', s.i), () => fromTorrent(s)]),
+      ...(sub.kind === 'file' ? [[sub.id, true, () => {}]] : []),
+      ['Choose a subtitle file…', false, () => $('sfile').click()]]),
+    ...(pics && !inside.length ? [make('p', {textContent:'The subtitles inside this movie are pictures, which can’t be shown here.'})] : []),
+    ...(sub.kind !== 'off' ? [make('div', {className:'step'}, make('span', {textContent:`Timing: ${subOff > 0 ? '+' : ''}${subOff.toFixed(1)}s`}), make('button', {textContent:'Earlier', onclick:() => shift(-.5)}), make('button', {textContent:'Later', onclick:() => shift(.5)}))] : []),
+    make('div', {className:'step'}, make('span', {textContent:'Size'}), ...[['Small', .8], ['Medium', 1], ['Large', 1.35]].map(([x, n]) => { const b = make('button', {textContent:x, onclick:() => { remind('big', n); size1(); drawTracks() }}); if ((mem.us?.big || 1) === n) b.className = 'main'; return b })),
+    ...(i?.audio?.length > 1 ? [make('h3', {textContent:'Audio'}), opts(i.audio.map(a => [lang(a.lang) || `Audio ${a.n + 1}`, t.a === a.n, () => { t.a = a.n; remind('audio', a.lang); drawTracks(); run(v.currentTime, true) }]))] : []));
+  box.scrollTop = top;
+}
+const remind = (k, x) => { mem.us = {...mem.us, [k]:x}; keep('us') }, size1 = () => stage.style.setProperty('--sub', mem.us?.big || 1);
+function shift(d) { subOff += d; if (!$('ccp').hidden) drawTracks() }
+// Built-in subtitles arrive with the video as it's loaded, so nothing extra has to be downloaded.
+function inner(s) {
+  clearSubs(); sub = {kind:'in', id:s.n}; ownSubs = true; torrent.s = s.n; if (s.lang) remind('sub', s.lang);
+  if (torrent.direct) { loading('Turning on subtitles…'); torrent.direct = false; openMse() } else run(v.currentTime); drawTracks();
+}
+async function listen(k, signal, mine) {
+  try {
+    const rd = (await fetch('cues/' + k, {signal})).body.getReader(), dec = new TextDecoder(); let left = '';
+    for (;;) {
+      const {done, value} = await rd.read(); if (torrent !== mine || sub.kind !== 'in') return; left += dec.decode(value || new Uint8Array(), {stream:!done}).replace(/\r/g, '');
+      const at = done ? left.length : left.lastIndexOf('\n\n') + 2; if (at > 1) { for (const c of parseSubs(left.slice(0, at))) { const id = c.a + c.x; if (!seenCue.has(id)) { seenCue.add(id); cues.push(c) } } left = left.slice(at) }
+      if (done) return;
+    }
+  } catch {}
+}
+async function fromTorrent(s) { toast('Getting the subtitles…'); const at = chosen; try { const b = await (await fetch('raw/' + s.src)).blob(); if (at !== chosen) return; await loadSubs(new File([b], s.name)); if (ownSubs && subText) sub = {kind:'tor', id:s.i}; drawTracks() } catch { note('Those subtitles couldn’t be loaded.') } }
+$('sfile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadSubs(f) };
+async function loadSubs(f) {
+  if (f.size > 2e6) return toast('That subtitle file is too large.');
+  const b = new Uint8Array(await f.arrayBuffer());
+  let t;
+  if (b[0] === 0xFF && b[1] === 0xFE) t = new TextDecoder('utf-16le').decode(b);
+  else try { t = new TextDecoder('utf-8', {fatal:true}).decode(b) } catch {
+    // Older files: mostly high bytes means Arabic, a few accents means Western European.
+    let hi = 0, lo = 0; for (const x of b) x >= 0xC0 ? hi++ : ((x|32) > 96 && (x|32) < 123) && lo++;
+    t = new TextDecoder(hi > lo ? 'windows-1256' : 'windows-1252').decode(b);
+  }
+  const c = parseSubs(t);
+  if (!c.length) return toast('No subtitles found in that file. Use an .srt or .vtt file.');
+  const kind = sub.kind === 'tor' ? sub : {kind:'file', id:f.name}; clearSubs(); if (torrent) torrent.s = null; cues = c; subText = t; ownSubs = true; sub = kind; toast('Subtitles on'); sendSubs(); if (!$('ccp').hidden) drawTracks();
+}
+function parseSubs(t) {
+  const sec = x => { const p = x.replace(',', '.').split(':').map(Number); return p.reduce((a, b) => a * 60 + b, 0) }, out = [];
+  for (const b of t.replace(/\r\n?/g, '\n').split(/\n\s*\n/)) {
+    const m = b.match(/((?:\d+:)?\d+:\d+[.,]\d+)\s*-->\s*((?:\d+:)?\d+:\d+[.,]\d+)[^\n]*\n([\s\S]+)/);
+    if (m) out.push({a:sec(m[1]), b:sec(m[2]), x:m[3].replace(/<[^>]*>|\{\\[^}]*\}/g, '').trim()});
+  }
+  return out;
+}
+/* ---------- sending files, straight from one device to the other ---------- */
+// The receiver leads: it says where to start ("fget"), confirms what it has saved ("fack"), and asks again if the line drops.
+const boxes = new Map(), CHUNK = 65536, AHEAD = 24e6; let copying = false;
+const isVideo = n => /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|wmv|mpe?g)$/i.test(n), isPic = n => /\.(png|jpe?g|gif|webp)$/i.test(n), isProgram = n => /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|js|jar|lnk|reg|apk|dmg|pkg|app|command|sh)$/i.test(n);
+const tell = async (where, id, body, q = '') => { const r = await fetch(`${where}/${id}${q}`, {method:'POST', body, headers:{'x-movie-date':'1'}}), d = await r.json(); if (!r.ok) throw Error(d.error || 'Something went wrong.'); return d };
+const size = n => n < 1000 ? `${n} bytes` : n < 1e6 ? `${Math.round(n / 1000)} KB` : n < 1e8 ? `${(n / 1e6).toFixed(1)} MB` : gb(n);
+$('clip').onclick = () => $('ffile').click();
+$('ffile').onchange = e => { offer([...e.target.files]); e.target.value = '' };
+const side = document.querySelector('aside');
+side.ondragover = e => { e.preventDefault(); if (them.files) side.classList.add('drop') }; side.ondragleave = () => side.classList.remove('drop');
+side.ondrop = e => { e.preventDefault(); side.classList.remove('drop'); offer(e.dataTransfer.files) };
+addEventListener('beforeunload', e => { if ([...boxes.values()].some(b => b.state === 'going')) e.preventDefault() });
+function offer(list) {
+  if (!list.length) return;
+  if (!conn?.open || !helper || !them.files) return toast(conn?.open ? `${them.name} needs the newest Movie Date to receive files` : 'Your partner isn’t connected yet');
+  for (const f of [...list].slice(0, 20)) {
+    const id = [...crypto.getRandomValues(new Uint8Array(12))].map(x => 'abcdefghijklmnopqrstuvwxyz012345'[x % 32]).join('');
+    boxes.set(id, {id, mine:true, src:f, name:f.name, size:f.size, at:0, state:'asked'}); drawBox(id);
+    send({t:'file', id, name:f.name, size:f.size});
+  }
+}
+function fileMessage(m) {
+  const id = str(m.id, 12); if (!/^[a-z0-9]{12}$/.test(id)) return; const b = boxes.get(id);
+  if (m.t === 'file') {
+    if (b || boxes.size > 200 || !Number.isSafeInteger(m.size) || m.size < 0) return;
+    const n = {id, mine:false, name:str(m.name, 200) || 'File', size:m.size, at:0, state:'offered'}; boxes.set(id, n); drawBox(id);
+    if (isPic(n.name) && n.size < 1e7) accept(n); else unread(), bubble(`Wants to send you “${n.name}” (${size(n.size)})`);
+  }
+  else if (!b) return;
+  else if (m.t === 'fget' && b.mine && b.state !== 'stopped') pour(b, Math.max(0, Math.min(b.size, num(m.at))));
+  else if (m.t === 'fack' && b.mine) { b.acked = num(m.at); b.at = b.acked; if (m.done) { b.state = 'done'; b.job = 0 } drawBox(id); b.go?.() }
+  else if (m.t === 'fstop' && b.state !== 'done') stopBox(b, m.why ? str(m.why, 160) : b.mine && b.state === 'asked' ? `${them.name} said no` : `Stopped by ${them.name}`);
+}
+function stopBox(b, why, mine) {
+  if (b.state === 'done' || b.state === 'stopped') return;
+  b.state = 'stopped'; b.why = why; b.job = 0; b.c?.close(); b.go?.(); if (mine) send({t:'fstop', id:b.id, why:mine === true ? '' : mine});
+  if (!b.mine) tell('drop', b.id).catch(() => {}); drawBox(b.id);
+}
+// ---- sending
+async function pour(b, at) {
+  const job = b.job = {}, live = () => b.job === job && conn?.open; b.c?.close(); b.state = 'going'; b.at = b.acked = at; b.t0 = Date.now(); b.from = at; drawBox(b.id);
+  if (peer.disconnected) try { peer.reconnect() } catch {}
+  const c = b.c = peer.connect(conn.peer, {label:'moviedate-file', serialization:'raw', reliable:true, metadata:{file:b.id, at}}); if (!c) return;
+  const wait = ms => new Promise(ok => { b.go = ok; setTimeout(ok, ms) });
+  c.on('error', () => b.go?.()); c.on('close', () => { if (live()) b.job = 0; b.go?.() }); c.on('open', () => b.go?.());
+  for (let i = 0; !c.open && live() && i < 40; i++) await wait(500);
+  if (!live() || !c.open) return;
+  const dc = c.dataChannel; dc.bufferedAmountLowThreshold = 5e5; dc.addEventListener('bufferedamountlow', () => b.go?.());
+  c.peerConnection.getStats().then(s => { const x = [...s.values()], p = x.find(y => y.type === 'candidate-pair' && y.nominated), l = p && s.get(p.localCandidateId), r = p && s.get(p.remoteCandidateId); b.relay = l?.candidateType === 'relay' || r?.candidateType === 'relay' }).catch(() => {});
+  try {
+    for (let o = at; o < b.size && live();) {
+      while (live() && c.open && (dc.bufferedAmount > 2e6 || o - b.acked > AHEAD)) await wait(1000);
+      if (!live() || !c.open) return;
+      const buf = await b.src.slice(o, o + 1048576).arrayBuffer(); if (!live()) return; if (!buf.byteLength) throw 0;
+      for (let k = 0; k < buf.byteLength; k += CHUNK) dc.send(buf.slice(k, k + CHUNK));
+      o += buf.byteLength;
+    }
+  } catch { if (live() && c.open) stopBox(b, 'This file can’t be read any more. Send it again.', 'The file couldn’t be read. Ask for it again.') }
+}
+// ---- receiving
+async function accept(b) {
+  if (b.state !== 'offered') return; b.state = 'going'; b.t0 = Date.now(); drawBox(b.id);
+  try { if (phone && !phone.ask()) await new Promise(ok => { window.phoneReady = ok; setTimeout(ok, 60000) }) } catch {}
+  try { const f = await tell('take', b.id, JSON.stringify({name:b.name, size:b.size})); b.at = f.at; b.saved = f; if (f.done) return arrived(b); want(b) }
+  catch (e) { stopBox(b, e.message, 'It couldn’t be saved on their side.') }
+}
+function want(b) { b.job = 0; b.c?.close(); b.last = Date.now(); b.from = b.at; b.t0 = Date.now(); send({t:'fget', id:b.id, at:b.at}) }
+function incoming(c) {
+  const b = boxes.get(c.metadata?.file); if (c.peer !== conn?.peer || !b || b.mine || b.state !== 'going' || c.metadata.at !== b.at) return c.close();
+  if (b.c && b.c !== c) b.c.close(); b.c = c; const job = b.job = {}; let parts = [], held = 0, saving = false, pos = b.at; b.last = Date.now(); // pos: where in the file the next waiting byte belongs
+  const save = async () => {
+    if (saving) return; saving = true;
+    try {
+      while (b.job === job && held && (held >= 2e6 || b.at + held >= b.size)) {
+        const take = parts.splice(0, 100), body = new Blob(take), at = pos; if (pos !== b.at) return want(b); held -= body.size; pos += body.size; // at most 6.5 MB at a time
+        const f = await tell('put', b.id, body, `?at=${at}`); if (b.job !== job) return;
+        b.at = f.at; b.saved = f; b.last = Date.now(); send({t:'fack', id:b.id, at:b.at, done:f.done}); drawBox(b.id);
+        if (f.done) { b.job = 0; c.close(); return arrived(b) }
+        if (f.at !== pos) return want(b);
+      }
+    } catch (e) { if (b.job === job) stopBox(b, e.message, 'It couldn’t be saved on their side.') } finally { saving = false }
+  };
+  c.on('data', d => { if (b.job !== job || !(d instanceof ArrayBuffer)) return; parts.push(d); held += d.byteLength; b.last = Date.now(); if (held >= 2e6 || b.at + held >= b.size) save() });
+}
+async function arrived(b) {
+  b.state = 'done'; send({t:'fack', id:b.id, at:b.size, done:true});
+  if (b.saved.hidden && phone) { window.phoneSaved = (path, ok) => { for (const x of boxes.values()) if (x.saved?.path === path) { x.kept = ok; drawBox(x.id) } }; try { phone.save(b.saved.path, b.saved.name) } catch {} }
+  drawBox(b.id); toast(`“${b.name}” is here`);
+}
+const resumeFiles = () => { for (const b of boxes.values()) if (!b.mine && b.state === 'going' && b.saved) want(b); else if (b.mine && b.state === 'asked') send({t:'file', id:b.id, name:b.name, size:b.size}) };
+setInterval(() => { for (const b of boxes.values()) if (!b.mine && b.state === 'going' && b.saved && conn?.open && Date.now() - b.last > 15000) want(b); else if (b.state === 'going') drawBox(b.id) }, 2000);
+// ---- watching a sent movie together: each side plays its own copy
+async function watchFile(id, theirs) {
+  const b = boxes.get(id); if (!b || (!b.mine && b.state !== 'done')) return toast('You don’t have this file yet. Accept it in the chat first.');
+  if (pack?.hash !== id && S.playing && ready) commit(false, here());
+  stopTorrent(); pack = null; chosen = -1; ready = false; v.pause(); const n = ++job; busy = true; loading('Opening the movie…'); setView('watch');
+  try {
+    if (b.mine && !b.copied) { // the player needs its own copy to read from
+      copying = true; let f = await tell('take', id, JSON.stringify({name:b.name, size:b.size, own:1}));
+      while (!f.done) { const was = f.at; f = await tell('put', id, b.src.slice(f.at, f.at + 8e6), `?at=${f.at}`); if (n !== job) return; if (f.at === was) await nap(200); loading(`Getting it ready: ${Math.floor(f.at / b.size * 100)}%`) }
+      b.copied = true;
+    }
+    if (n !== job) return;
+    pack = {uri:`movie-file:${id}`, hash:id, title:tidy(b.name.replace(/\.\w+$/, '')) || b.name, subs:[], vids:order([{i:0, src:'f' + id, name:b.name, path:b.name, size:b.size}])}; chosen = -1;
+    const now = them.magnet && hash(them.magnet.uri) === id && them.magnet.i === 0 ? them.magnet : theirs; copying = false;
+    await episode(pack.vids[0], now);
+  } catch (e) { if (n === job) fail(e) } finally { copying = false }
+}
+function drawBox(id) {
+  const b = boxes.get(id), old = document.getElementById('file-' + id), box = document.createElement('div'); box.id = 'file-' + id; box.className = 'file' + (b.mine ? ' me' : '');
+  const el = (t, x, to = box) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; to.append(e); return e }, row = document.createElement('div');
+  const btn = (x, f, main) => { const e = el('button', x, row); e.type = 'button'; e.onclick = f; if (main) e.className = 'main' };
+  el('b', b.name).dir = 'auto'; const going = b.state === 'going', secs = (Date.now() - b.t0) / 1000, rate = going && secs > 2 ? (b.at - b.from) / secs : 0, left = rate > 1000 ? (b.size - b.at) / rate : 0;
+  const eta = !left ? '' : left < 90 ? `, ${Math.ceil(left)} sec left` : left < 5400 ? `, ${Math.round(left / 60)} min left` : `, ${(left / 3600).toFixed(1)} hours left`;
+  const where = b.kept ? 'Downloads > Movie Date' : b.saved?.hidden ? (b.kept === false ? 'the app only' : '') : 'Downloads > Movie Date';
+  el('small', b.state === 'stopped' ? b.why : b.state === 'done' ? (b.mine ? `Sent, ${size(b.size)}` : `${size(b.size)}${where ? `, saved in ${where}` : ''}`) : b.state === 'offered' ? `${them.name} wants to send you this, ${size(b.size)}` : b.state === 'asked' ? `${size(b.size)}, waiting for ${them.name} to accept` : !conn?.open ? `${Math.floor(b.at / (b.size || 1) * 100)}%, continues when you reconnect` : `${size(b.at)} of ${size(b.size)}${rate ? `, ${size(rate)}/s` : ''}${eta}`);
+  if (going) { const p = el('progress'); p.max = b.size || 1; p.value = b.at; p.setAttribute('aria-label', `Progress of ${b.name}`) }
+  if (going && b.relay) el('small', 'A direct connection wasn’t possible, so this goes through a relay and may be slow.');
+  if (b.state === 'offered' && isProgram(b.name)) el('small', 'This is a program. Only open it if you were expecting it.');
+  if (isPic(b.name) && (b.mine ? b.size < 1e7 : b.state === 'done')) { const i = el('img'); i.alt = b.name; i.src = b.mine ? (b.blob ||= URL.createObjectURL(b.src)) : `got/${id}` }
+  if (b.state === 'offered') { btn('Accept', () => accept(b), true); btn('No thanks', () => stopBox(b, 'You said no', true)) }
+  else if (b.state === 'asked' || going) btn('Cancel', () => stopBox(b, 'You stopped it', true));
+  else if (b.state === 'done') { if (isVideo(b.name)) btn('Watch together', () => watchFile(id), true); if (!b.mine) btn(phone ? 'Open Downloads' : 'Show in folder', () => phone ? phone.downloads() : tell('reveal', id).catch(() => {})) }
+  if (row.childElementCount) box.append(row);
+  // Keep the button being pressed in place while the numbers change.
+  if (old && old.dataset.s === b.state + b.kept && going) { for (const t of ['small', 'progress']) { const a = old.querySelector(t), n = box.querySelector(t); if (a && n) t === 'small' ? a.textContent = n.textContent : a.value = n.value } return }
+  box.dataset.s = b.state + b.kept; const end = $('log').scrollHeight - $('log').scrollTop - $('log').clientHeight < 80; old ? old.replaceWith(box) : $('log').append(box); if (!old || end) $('log').scrollTop = 1e9;
+}
+
+/* ---------- chat and screen ---------- */
+function say(x, cls) {
+  const p = document.createElement('p'); p.className = cls; p.dir = 'auto'; p.textContent = x;
+  if (cls !== 'sys' && ready) { const t = document.createElement('time'); t.textContent = `at ${fmt(here())}`; p.append(t) }
+  $('log').append(p); $('log').scrollTop = 1e9;
+}
+// Messages float over the movie, so they're seen in full screen too.
+function bubble(x, mine) {
+  const p = document.createElement('p'); p.dir = 'auto'; if (mine) p.className = 'me'; else { const b = document.createElement('b'); b.textContent = them.name; p.append(b) }
+  p.append(x); $('bubs').append(p); while ($('bubs').childElementCount > 4) $('bubs').firstChild.remove(); setTimeout(() => p.remove(), 8000);
+}
+let ty = 0; function typing(on) { clearTimeout(ty); $('typing').hidden = !on; $('typing').textContent = `${them.name} is typing…`; if (on) ty = setTimeout(() => typing(false), 3500) }
+let tt = 0; function toast(x) { $('toast').textContent = x; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 4000) }
+function fly(x, big, who) {
+  const s = document.createElement('span'); s.className = 'fly' + (big ? ' big' : ''); s.textContent = x; s.style.left = 8 + Math.random() * (big ? 60 : 78) + '%';
+  if (who) { const n = document.createElement('small'); n.textContent = who; s.append(n) }
+  stage.append(s); setTimeout(() => s.remove(), big ? 3600 : 2800);
+}
+// The message box lives in the side panel, and moves onto the movie when the panel isn't visible.
+const over = () => view === 'watch' && (!!document.fullscreenElement || $('app').classList.contains('solo'));
+function dock() { const o = over(), to = o ? $('bar') : document.querySelector('aside'); if ($('talk').parentNode !== to) o ? to.prepend($('talk')) : to.append($('talk')); (o ? stage : document.querySelector('aside')).insertBefore($('typing'), o ? $('bar') : $('talk')); (document.fullscreenElement === stage ? stage : document.body).append($('toast')); stage.classList.toggle('docked', o); wake() }
+document.addEventListener('fullscreenchange', dock);
+$('shut').onclick = () => { $('app').classList.remove('chat'); if (view === 'watch') $('app').classList.add('solo'); dock() };
+$('chatbtn').onclick = () => { if (view === 'watch') $('app').classList.toggle('solo'); else $('app').classList.toggle('chat'); dock(); unread(0); $('toast').classList.remove('on'); $('log').scrollTop = 1e9 };
+// Counts messages that arrived while the chat wasn't on screen.
+let missed = 0; function unread(n) { missed = n === 0 || $('log').offsetParent ? 0 : missed + 1; $('unread').textContent = missed; $('unread').hidden = !missed; if (missed && view !== 'watch') { const p = $('log').lastChild; toast(`${them.name}: ${p?.firstChild?.textContent || 'sent something'}`) } }
+$('chat').onsubmit = e => {
+  e.preventDefault(); const x = $('msg').value.trim(); if (!x) return $('msg').blur();
+  if (!conn?.open) return toast('Your partner isn’t connected yet');
+  send({t:'chat', x}); say(x, 'me'); if (over()) { bubble(x, true); $('msg').blur() } $('msg').value = '';
+};
+let typed = 0; $('msg').addEventListener('input', () => { if ($('msg').value && Date.now() - typed > 1500) { typed = Date.now(); send({t:'typing'}) } });
+const react = (x, big) => { fly(x, big); send({t:'emo', x, big}) };
+$('emo').innerHTML = EMO.map(([x, l], i) => `<button type="button" title="${l} (${i + 1}). Hold for a big one." aria-label="${l}">${x}</button>`).join('');
+// Tap for a small reaction, hold for a big one.
+let held0 = 0, heldBtn = null;
+const btn = e => e.target.closest('#emo button');
+$('emo').onpointerdown = e => { const b = btn(e); if (!b) return; heldBtn = b; clearTimeout(held0); held0 = setTimeout(() => { if (heldBtn === b) { heldBtn = null; b.dataset.big = 1; react(b.textContent, true) } }, 450) };
+$('emo').onpointerup = $('emo').onpointercancel = $('emo').onpointerleave = () => { clearTimeout(held0); heldBtn = null };
+$('emo').oncontextmenu = e => e.preventDefault();
+$('emo').onclick = e => { const b = btn(e); if (!b) return; if (b.dataset.big) return void delete b.dataset.big; react(b.textContent, false); if (e.detail) b.blur() };
+
+const VOL = 'M4 9v6h4l5 5V4L8 9z', on = VOL + 'M15 8.5a4 4 0 0 1 0 7zM15 3.5v2a7 7 0 0 1 0 13v2a9 9 0 0 0 0-17z', off = VOL + 'M15.5 8.5l6 6-1.4 1.4-6-6zM20 8.500l1.4 1.400-6 6-1.400-1.400z';
+function vol() { const m = $('mute').dataset.m === '1'; v.volume = +$('vol').value; v.muted = m; $('micon').setAttribute('d', m ? off : on); $('mute').setAttribute('aria-label', m ? 'Unmute' : 'Mute') }
+$('mute').onclick = () => { $('mute').dataset.m = $('mute').dataset.m === '1' ? '' : '1'; vol() };
+$('vol').oninput = () => { $('mute').dataset.m = ''; vol() }; vol();
+$('full').onclick = () => {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  if (stage.requestFullscreen) stage.requestFullscreen().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+  else v.webkitEnterFullscreen?.();
+};
+let it = 0;
+const wake = () => { stage.classList.remove('idle'); clearTimeout(it); it = setTimeout(() => { if (S.playing && !drag && $('ccp').hidden && $('epp').hidden && !(stage.contains($('msg')) && document.activeElement === $('msg'))) stage.classList.add('idle') }, 3000) };
+// On a touchscreen, the first tap only brings hidden controls back; it doesn't press what's under it.
+let swallow = false;
+stage.addEventListener('pointerdown', e => { swallow = e.pointerType === 'touch' && stage.classList.contains('idle') }, true);
+stage.addEventListener('click', e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault() } }, true);
+for (const x of ['pointermove', 'pointerdown', 'focusin']) stage.addEventListener(x, wake);
+v.addEventListener('click', e => { if (matchMedia('(hover:hover)').matches) toggle() });
+stage.ondblclick = e => { if (e.target === v) $('full').click() };
+// After a mouse click, give the keyboard back to the shortcuts.
+document.addEventListener('click', e => { if (e.detail) e.target.closest('#stage button, aside button')?.blur() });
+addEventListener('keydown', e => {
+  if (view !== 'watch' || $('set').open || e.ctrlKey || e.metaKey || e.altKey || /INPUT|BUTTON|SELECT/.test(e.target.tagName)) return;
+  if (/^[1-8]$/.test(e.key)) { react(EMO[e.key - 1][0], e.shiftKey); return }
+  const f = {Enter:() => $('msg').focus(), t:() => $('msg').focus(), ' ':toggle, k:toggle, ArrowLeft:() => jump(-10), ArrowRight:() => jump(10), f:() => $('full').click(), m:() => $('mute').click()}[e.key];
+  if (f) { e.preventDefault(); wake(); f() }
+});
+function paint() {
+  const d = dur(), t = drag ? +$('seek').value : Math.min(here(), d || 1e9);
+  $('seek').max = d || 1; if (!drag) $('seek').value = t;
+  $('clock').textContent = `${fmt(t)} / ${fmt(d)}`;
+  $('picon').setAttribute('d', S.playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z');
+  $('play').setAttribute('aria-label', S.playing ? 'Pause' : 'Play');
+  const nx = !S.playing && ready && $('epp').hidden && $('ccp').hidden && d && t > d - 1.5 ? upNext() : null; $('next').hidden = !nx; if (nx) $('next').textContent = `Next: ${label(nx)}`;
+  const st = t - subOff;
+  const x = cues.filter(c => st >= c.a && st < c.b).map(c => c.x).join('\n');
+  if ($('sub').textContent !== x) $('sub').textContent = x;
+  if (!S.playing) stage.classList.remove('idle');
+}
+setInterval(() => { if (view === 'watch') paint() }, 150);
+setInterval(() => { if (view === 'watch') showMode() }, 700);
+
+/* ---------- first time, and starting up ---------- */
+const clean = x => (x.split('#').pop() || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14), pretty = x => x.replace(/(.{5})(?=.)/g, '$1-');
+const copyCode = async () => { try { await navigator.clipboard.writeText(pretty(room || mem.us.room)); toast('Code copied') } catch { toast(`Your code is ${pretty(room || mem.us.room)}`) } };
+let pending = null;
+window.openMagnet = u => { if (/^magnet:\?/.test(u)) room ? look(u) : pending = u };
+function begin() {
+  myName = mem.us.name; room = mem.us.room; them.name = mem.us.partner || 'Your partner'; them.known = !!mem.us.partner; store.set('moviedate:name', myName);
+  $('pair').hidden = true; $('app').hidden = false; size1(); status('Connecting…'); setView('home'); enter(); if (pending) { look(pending); pending = null }
+}
+$('enter').onsubmit = e => {
+  e.preventDefault(); if ($('step1').hidden) return begin();
+  const c = clean($('code').value); if (c) return $('join').click();
+  mem.us = {...mem.us, name:$('name').value.trim() || 'Me', room:rand(10), partner:'', seat:0}; keep('us'); flush();
+  $('step1').hidden = true; $('step2').hidden = false; $('bigcode').textContent = pretty(mem.us.room);
+};
+$('join').onclick = () => {
+  if (!$('enter').reportValidity()) return; const c = clean($('code').value), bad = c.length !== 10; $('pairmsg').hidden = !bad; $('pairmsg').textContent = 'That code isn’t complete. It has 10 letters and numbers.'; if (bad) return $('code').focus();
+  mem.us = {...mem.us, name:$('name').value.trim() || 'Me', room:c, partner:'', seat:1}; keep('us'); flush(); begin();
+};
+$('codecopy').onclick = copyCode; $('goin').onclick = begin;
+function leave() { mem.us = {...mem.us, room:'', partner:''}; keep('us'); flush(); setTimeout(() => location.reload(), 500) }
+// Only one tab at a time: two would both try to sit in your seat.
+const tabs = window.BroadcastChannel ? new BroadcastChannel('movie-date') : null; let active = false, taken = null;
+if (tabs) tabs.onmessage = e => {
+  if (e.data === 'anyone' && active) tabs.postMessage('yes'); else if (e.data === 'yes') taken?.(true);
+  else if (e.data === 'mine' && active) { active = false; track(); flush(); try { sessionStorage.setItem('moved', 1) } catch {} peer?.destroy(); window.close(); setTimeout(() => location.reload(), 300) }
+};
+async function alone() {
+  let moved = false; try { moved = !!sessionStorage.getItem('moved') } catch {}
+  if (tabs && (moved || await new Promise(ok => { taken = ok; tabs.postMessage('anyone'); setTimeout(() => ok(false), 300) }))) {
+    $('pair').hidden = false; $('step1').hidden = true; $('pairmsg').hidden = false;
+    await new Promise(ok => $('pairmsg').replaceChildren('Movie Date is already open in another tab.', make('button', {type:'button', className:'main', textContent:'Use this tab instead', style:'display:block;margin-top:12px', onclick:ok})));
+    try { sessionStorage.removeItem('moved') } catch {} tabs.postMessage('mine'); await nap(600); $('pair').hidden = $('pairmsg').hidden = true; $('step1').hidden = false;
+  }
+  active = true;
+}
+setInterval(() => { if (helper) fetch('here').catch(() => {}) }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && helper) fetch('here').catch(() => {}) });
+(async () => {
+  await alone();
+  $('name').value = store.get('moviedate:name') || '';
+  try { const x = await (await fetch('hello')).json(); if (x.helper !== 'movie-date') throw 0; helper = x; mem = {...mem, ...await (await fetch('memory')).json()}; cfg = await (await fetch('settings')).json() }
+  catch { $('pair').hidden = false; $('step1').hidden = true; $('pairmsg').hidden = false; $('pairmsg').textContent = 'Open the Movie Date program on this device, then use the page it opens.'; return }
+  try { took(await (await fetch('ready')).json()) } catch {}
+  if (mem.us?.room && mem.us.name) begin(); else { if (mem.us?.name) $('name').value = mem.us.name; $('pair').hidden = false }
+})();
+addEventListener('beforeunload', () => peer?.destroy());
+}
+</script>
+</body>
+</html>

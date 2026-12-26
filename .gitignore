@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+vendor/
+*.exe
+*.apk
+*.idsig
+*.zip
+# Never upload the Android signing key
+*.jks
+*.keystore
+android/assets/

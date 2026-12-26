@@ -1,2 +1,37 @@
-# MOVIE_-DATE
+# Movie Date by Redouan
+
 Watch torrent magnet movies Together!
+
+Watch movies in sync from two homes, with chat and reactions over the picture. Made for two people.
+
+| Version | Latest | Notes |
+| --- | --- | --- |
+| Windows | 2.3 | Runs from the tray, keeps finished movies in `cashed_movies` |
+| Android | 2.1 | |
+| Mac and Linux | 2.1 | Not tested on a real Mac yet |
+
+Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md).
+
+## How it fits together
+
+- `src/helper.js`: the program that runs on each device. It downloads the movie and hands it to the page. It only listens on 127.0.0.1.
+- `src/page.html`: everything you see. The two pages talk directly to each other over WebRTC (PeerJS introduces them).
+- `windows/`: the tray program, Movie Date.exe
+- `android/`: the Android app
+- `mac-linux/`: the starter script
+
+## Building
+
+Needs Node.js. `npm install`, then `npm run build` makes `dist/helper.cjs` and `dist/index.html`, which every version uses.
+
+**Windows:** `windows/build.sh` (needs mingw-w64). Put these in `vendor/` first: `node.exe` (Node 24) and `ffmpeg.exe` (6.1.1).
+
+**Mac and Linux:** `mac-linux/build.sh`. Users install Node.js and ffmpeg themselves.
+
+**Android:** `android/build.sh` (needs the Android build tools with platform 23, clang and lld). Put these in `vendor/` first:
+
+- `nm/`: npm package `nodejs-mobile-react-native` 18.20.4, unpacked, with its libnode files uncompressed
+- `rn/x/`: `libc++_shared.so` for each processor type, from npm package `react-native` 0.70.15
+- `ffmpeg-linux-arm64` and `ffmpeg-linux-arm`: static ffmpeg 6.1.1
+
+The signing key is **not** in this repository. Updates only install over the current app if they're signed with the same key, so keep a private backup. Point `KEYSTORE` at it and set `KEYPASS` to its password when building.
