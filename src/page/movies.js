@@ -123,7 +123,7 @@ $('inv').lastChild.onclick = () => {
 };
 
 async function fetchLink(uri) {
-  const x = await fetch('add', { method: 'POST', body: uri, headers: { 'x-movie-date': '1' } }),
+  const x = await tellEngine('add', uri),
     d = await x.json();
   if (!x.ok) throw Error(d.error);
   const all = d.files.filter(f => f.video).map(f => ({ ...f, src: `${d.hash}-${f.i}` })),
@@ -246,7 +246,10 @@ function drawSheet() {
   );
   episodes($('ieps'), p, f => open(p.uri, f.i), true);
 }
-const ARROW = '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+const cross = (label, title, onclick) =>
+  make('button', { className: 'quiet icon', ariaLabel: label, title, innerHTML: CROSS, onclick });
+const CROSS = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  ARROW = '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
   TICK = '<svg viewBox="0 0 24 24"><path d="M5 13l5 5L19 7"/></svg>';
 function episodes(box, p, pick, get) {
   box.replaceChildren();

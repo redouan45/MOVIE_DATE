@@ -99,17 +99,12 @@ async function store(req, id, at) {
   // adds one chunk; a chunk that doesn't start where we are is ignored, so resuming is safe
   const f = files.get(id);
   if (!f) throw Error('Unknown file.');
-  const parts = [];
-  let n = 0;
-  for await (const c of req) {
-    n += c.length;
-    if (n > 9e6) throw Error('Chunk too large.');
-    parts.push(c);
-  }
+  const data = await readBody(req, 9e6),
+    n = data.length;
   if (!f.done && !f.busy && at === f.at && at + n <= f.size) {
     f.busy = true;
     try {
-      await fs.promises.appendFile(f.path + PART, Buffer.concat(parts));
+      await fs.promises.appendFile(f.path + PART, data);
       f.at += n;
       if (f.at === f.size) finish(f);
     } catch (e) {

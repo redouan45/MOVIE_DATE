@@ -101,7 +101,7 @@ window.goodbye = sure => {
 };
 window.takeLink = async () => {
   try {
-    const x = await (await fetch('link', { headers: { 'x-movie-date': '1' } })).json();
+    const x = await (await engine('link')).json();
     if (x.uri) window.openMagnet(x.uri);
   } catch {}
 };
@@ -189,8 +189,7 @@ document.addEventListener('visibilitychange', () => {
     took(await (await fetch('ready')).json());
   } catch {}
   try {
-    if ((await (await fetch('claim/' + me, { method: 'POST', headers: { 'x-movie-date': '1' } })).json()).wait)
-      await nap(2600);
+    if ((await (await tellEngine('claim/' + me)).json()).wait) await nap(2600);
   } catch {} // another browser had it open: let it step back first
   if (byLink) await takeLink();
   if (mem.us?.room && mem.us.name) begin();

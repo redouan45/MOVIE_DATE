@@ -8,6 +8,9 @@ let cfg = { buffer: 45, cushion: 6, always: 0 };
 const v = $('v'),
   stage = $('stage'),
   phone = window.MovieDatePhone;
+// Asks the program on this device. The header shows it's this page asking, not another website.
+const engine = (where, more) => fetch(where, { headers: { 'x-movie-date': '1' }, ...more });
+const tellEngine = (where, body, more) => engine(where, { method: 'POST', body, ...more });
 const store = {
   get(k) {
     try {

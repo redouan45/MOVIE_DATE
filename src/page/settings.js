@@ -127,7 +127,7 @@ function drawSettings() {
           make('button', {
             type: 'button',
             textContent: 'Open folder',
-            onclick: () => fetch('library', { method: 'POST', headers: { 'x-movie-date': '1' } }).catch(() => {}),
+            onclick: () => tellEngine('library').catch(() => {}),
           }),
         ),
       ]
@@ -238,9 +238,7 @@ function drawSettings() {
 }
 async function post(where, x = {}) {
   try {
-    cfg = await (
-      await fetch(where, { method: 'POST', body: JSON.stringify(x), headers: { 'x-movie-date': '1' } })
-    ).json();
+    cfg = await (await tellEngine(where, JSON.stringify(x))).json();
     drawSettings();
   } catch {
     toast('Couldn’t save. Check that the Movie Date program is still running.');

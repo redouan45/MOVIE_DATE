@@ -1327,9 +1327,6 @@ aside.drop {
   #app[data-view='watch']:not(.solo) {
     grid-template-rows: auto max(250px, 56.25vw) minmax(0, 1fr);
   }
-  #app[data-view='watch']:not(.solo).tall {
-    grid-template-rows: auto 56dvh minmax(0, 1fr);
-  }
   #app[data-view='watch']:not(.solo) #chatbtn,
   #app[data-view='watch'] aside .hd {
     display: none;

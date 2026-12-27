@@ -10,11 +10,7 @@ async function dl(x, on, keepIt) {
   else local.delete(x.k);
   drawHome();
   try {
-    const r = await fetch('plan', {
-        method: 'POST',
-        body: JSON.stringify({ uri: x.uri, i: x.i, on, keep: !!keepIt }),
-        headers: { 'x-movie-date': '1' },
-      }),
+    const r = await tellEngine('plan', JSON.stringify({ uri: x.uri, i: x.i, on, keep: !!keepIt })),
       d = await r.json();
     if (!r.ok) throw Error(d.error);
     took(d);

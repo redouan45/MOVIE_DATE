@@ -87,13 +87,7 @@ function drawHome() {
           { className: 'act' },
           ...(mine ? [] : [make('button', { textContent: 'Download here', onclick: () => dl(x, true) })]),
           make('button', { className: 'main', textContent: 'Watch', onclick: () => open(x.uri, x.i) }),
-          make('button', {
-            className: 'quiet icon',
-            ariaLabel: `Remove ${x.title}`,
-            title: 'Remove for both of you',
-            innerHTML: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-            onclick: () => planDrop(x.k),
-          }),
+          cross(`Remove ${x.title}`, 'Remove for both of you', () => planDrop(x.k)),
         ),
       );
       return (x, m, t) => {
@@ -141,16 +135,10 @@ function drawHome() {
             textContent: x.end ? 'Next episode' : 'Continue',
             onclick: () => open(x.uri, x.end ? x.next.i : x.i),
           }),
-          make('button', {
-            className: 'quiet icon',
-            ariaLabel: `Forget ${x.title}`,
-            title: 'Remove from this list',
-            innerHTML: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-            onclick: () => {
-              mem.recent = mem.recent.filter(r => r.hash !== x.hash);
-              keep('recent');
-              drawHome();
-            },
+          cross(`Forget ${x.title}`, 'Remove from this list', () => {
+            mem.recent = mem.recent.filter(r => r.hash !== x.hash);
+            keep('recent');
+            drawHome();
           }),
         ),
       );
@@ -226,13 +214,7 @@ function drawHome() {
             'div',
             { className: 'act' },
             make('button', { className: 'main', textContent: 'Watch', onclick: () => openWatch(x) }),
-            make('button', {
-              className: 'quiet icon',
-              ariaLabel: `Remove ${x.title}`,
-              title: 'Remove for both of you',
-              innerHTML: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-              onclick: () => watchDrop(x.k),
-            }),
+            cross(`Remove ${x.title}`, 'Remove for both of you', () => watchDrop(x.k)),
           ),
         );
         line(h, x.title, '');
@@ -267,13 +249,7 @@ function drawHome() {
             'div',
             { className: 'act' },
             make('button', { className: 'main', textContent: 'Watch again', onclick: () => open(x.uri, x.i) }),
-            make('button', {
-              className: 'quiet icon',
-              ariaLabel: `Remove ${x.title}`,
-              title: 'Remove from history',
-              innerHTML: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-              onclick: () => histForget(x.k),
-            }),
+            cross(`Remove ${x.title}`, 'Remove from history', () => histForget(x.k)),
           ),
         );
         return y => {

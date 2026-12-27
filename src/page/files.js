@@ -8,7 +8,7 @@ const isVideo = n => /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|wmv|mpe?g)$/i.test(n),
   isPic = n => /\.(png|jpe?g|gif|webp)$/i.test(n),
   isProgram = n => /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|js|jar|lnk|reg|apk|dmg|pkg|app|command|sh)$/i.test(n);
 const tell = async (where, id, body, q = '') => {
-  const r = await fetch(`${where}/${id}${q}`, { method: 'POST', body, headers: { 'x-movie-date': '1' } }),
+  const r = await tellEngine(`${where}/${id}${q}`, body),
     d = await r.json();
   if (!r.ok) throw Error(d.error || 'Something went wrong.');
   return d;

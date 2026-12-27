@@ -9,7 +9,6 @@ Watch movies in sync from two homes, with chat and reactions over the picture. M
 | Windows | 2.8 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
 | Android | 2.8 | |
 | Mac | 2.8 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
-| Linux | 2.1 | |
 
 Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -21,7 +20,6 @@ Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md
 - `windows/`: the tray program, Movie Date.exe
 - `android/`: the Android app
 - `mac/`: the Mac menu bar app
-- `mac-linux/`: the older starter script
 - `test/`: installs and uses the app on real Windows and Mac machines
 
 ## Building
@@ -35,8 +33,6 @@ Needs Node.js. `npm install`, then `npm run build` makes `dist/helper.cjs` and `
 The window uses Microsoft's WebView2. Its loader, version 1.0.3296.44, is in `windows/webview2/`. Then `windows/setup.sh` (needs NSIS) makes the installer.
 
 **Mac:** `mac/build.sh`, on a Mac. Put Intel builds of Node 20 and ffmpeg 6.1.1 in `vendor/` first, as `node-mac` and `ffmpeg-mac`.
-
-**Linux:** `mac-linux/build.sh`. Users install Node.js and ffmpeg themselves.
 
 **Android:** `android/build.sh` (needs the Android build tools with platform 23, clang and lld). Put these in `vendor/` first:
 

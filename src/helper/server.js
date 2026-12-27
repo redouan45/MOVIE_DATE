@@ -4,18 +4,29 @@ const end = (res, code, o) => {
   res.writeHead(code, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(o || {}));
 };
+async function readBody(req, most) {
+  const parts = [];
+  let n = 0;
+  for await (const c of req) {
+    n += c.length;
+    if (n > most) throw Object.assign(Error('That’s too large.'), { status: 413 });
+    parts.push(c);
+  }
+  return Buffer.concat(parts);
+}
 const server = http.createServer(async (req, res) => {
   // Refuse other websites: wrong Host means DNS rebinding, missing header means a cross-site request.
   if (![`127.0.0.1:${PORT}`, `localhost:${PORT}`].includes(req.headers.host)) return end(res, 403);
   if (req.headers['sec-fetch-site'] === 'cross-site' && req.url !== '/') return end(res, 403);
   const u = new URL(req.url, 'http://x'),
-    [, a, b] = u.pathname.split('/');
+    [, a, b] = u.pathname.split('/'),
+    fromPage = req.method === 'POST' && req.headers['x-movie-date'];
   try {
     if (a === '') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return fs.createReadStream(PAGE).pipe(res);
     }
-    if (TRAY && a === 'quit' && req.method === 'POST' && req.headers['x-movie-date']) {
+    if (TRAY && a === 'quit' && fromPage) {
       end(res, 200);
       return quit();
     }
@@ -25,12 +36,7 @@ const server = http.createServer(async (req, res) => {
         clicked = '';
         return end(res, 200, { uri });
       }
-      let s = '';
-      for await (const c of req) {
-        s += c;
-        if (s.length > 2e4) return end(res, 413);
-      }
-      s = s.trim();
+      const s = String(await readBody(req, 2e4)).trim();
       if (!LINK.test(s)) return end(res, 400);
       clicked = s;
       return end(res, 200, { helper: 'movie-date' });
@@ -45,7 +51,7 @@ const server = http.createServer(async (req, res) => {
       seen.delete(b);
       return end(res, 200);
     }
-    if (a === 'claim' && req.method === 'POST' && req.headers['x-movie-date']) {
+    if (a === 'claim' && fromPage) {
       const wait = [...seen].some(([k, t]) => k !== b && Date.now() - t < 5000);
       seen.clear();
       front = b || '';
@@ -86,7 +92,7 @@ const server = http.createServer(async (req, res) => {
       return end(res, 200, { peers: t ? t.numPeers : 0, down: t ? t.downloadSpeed : 0 });
     }
     if (a === 'ready') return end(res, 200, { list: ready(), trouble, saved: shelf() });
-    if (a === 'library' && LIB && req.method === 'POST' && req.headers['x-movie-date']) {
+    if (a === 'library' && LIB && fromPage) {
       reveal(null);
       return end(res, 200);
     }
@@ -114,12 +120,8 @@ const server = http.createServer(async (req, res) => {
     if (a === 'mse') return mse(req, res, b, u.searchParams);
     if (a === 'probe') return FF && (localFile(b) || find(b)) ? end(res, 200, await probe(b)) : end(res, 200, null);
     if (a === 'settings' && req.method === 'GET') return end(res, 200, report());
-    if ((a === 'settings' || a === 'clear') && req.method === 'POST' && req.headers['x-movie-date']) {
-      let s = '';
-      for await (const c of req) {
-        s += c;
-        if (s.length > 2e3) return end(res, 413);
-      }
+    if ((a === 'settings' || a === 'clear') && fromPage) {
+      const s = String(await readBody(req, 2e3));
       if (a === 'clear') {
         if (cur && cur.t && cur.t.ready) trim(cur, true);
         wipe(...tors.keys());
@@ -137,12 +139,7 @@ const server = http.createServer(async (req, res) => {
         .on('error', () => res.destroy())
         .pipe(res);
     }
-    if (
-      ['take', 'put', 'drop', 'reveal'].includes(a) &&
-      req.method === 'POST' &&
-      req.headers['x-movie-date'] &&
-      /^[a-z0-9]{12}$/.test(b)
-    ) {
+    if (['take', 'put', 'drop', 'reveal'].includes(a) && fromPage && /^[a-z0-9]{12}$/.test(b)) {
       if (a === 'put') return end(res, 200, card(await store(req, b, +u.searchParams.get('at'))));
       if (a === 'drop') {
         forget(b);
@@ -153,22 +150,11 @@ const server = http.createServer(async (req, res) => {
         if (f && f.done && !f.own) reveal(f);
         return end(res, 200);
       }
-      let s = '';
-      for await (const c of req) {
-        s += c;
-        if (s.length > 4e3) return end(res, 413);
-      }
+      const s = String(await readBody(req, 4e3));
       return end(res, 200, card(openFile(b, JSON.parse(s))));
     }
-    if ((a === 'memory' || a === 'plan') && req.method === 'POST' && req.headers['x-movie-date']) {
-      const parts = [];
-      let n = 0;
-      for await (const c of req) {
-        n += c.length;
-        if (n > 1e6) return end(res, 413);
-        parts.push(c);
-      }
-      const x = JSON.parse(Buffer.concat(parts));
+    if ((a === 'memory' || a === 'plan') && fromPage) {
+      const x = JSON.parse(await readBody(req, 1e6));
       if (a === 'memory') {
         for (const k of ['us', 'recent', 'marks', 'plan', 'watch', 'history', 'prefs'])
           if (x[k] !== undefined) mem[k] = x[k];
@@ -180,12 +166,8 @@ const server = http.createServer(async (req, res) => {
       await plan(x.uri, x.i, !!x.on, !!x.keep);
       return end(res, 200, { list: ready(), saved: shelf() });
     }
-    if (a === 'add' && req.method === 'POST' && req.headers['x-movie-date']) {
-      let s = '';
-      for await (const c of req) {
-        s += c;
-        if (s.length > 2e4) return end(res, 413);
-      }
+    if (a === 'add' && fromPage) {
+      const s = String(await readBody(req, 2e4));
       if (!LINK.test(s)) return end(res, 400, { error: 'That isn’t a magnet link. It should start with magnet:?xt=' });
       const h = norm(s).hash;
       for (const o of [...tors.values()])
@@ -194,7 +176,7 @@ const server = http.createServer(async (req, res) => {
     }
     end(res, 404);
   } catch (e) {
-    end(res, 500, { error: e.message });
+    end(res, e.status || 500, { error: e.message });
   }
 });
 server.on('error', e => {

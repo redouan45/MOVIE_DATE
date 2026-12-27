@@ -10,14 +10,9 @@ function keep(...what) {
 function flush() {
   clearTimeout(memT);
   if (!dirty.size || !helper) return;
-  const x = Object.fromEntries([...dirty].map(k => [k, mem[k]]));
+  const x = JSON.stringify(Object.fromEntries([...dirty].map(k => [k, mem[k]])));
   dirty.clear();
-  fetch('memory', {
-    method: 'POST',
-    body: JSON.stringify(x),
-    headers: { 'x-movie-date': '1' },
-    keepalive: JSON.stringify(x).length < 6e4,
-  }).catch(() => {});
+  tellEngine('memory', x, { keepalive: x.length < 6e4 }).catch(() => {});
 }
 addEventListener('pagehide', flush);
 const key = f => `moviedate:${f.name}:${f.size}`;
