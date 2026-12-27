@@ -6,9 +6,9 @@ Watch movies in sync from two homes, with chat and reactions over the picture. M
 
 | Version | Latest | Notes |
 | --- | --- | --- |
-| Windows | 2.7 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
-| Android | 2.7 | |
-| Mac | 2.7 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
+| Windows | 2.8 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
+| Android | 2.8 | |
+| Mac | 2.8 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
 | Linux | 2.1 | |
 
 Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md).
