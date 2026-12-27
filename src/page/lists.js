@@ -3,6 +3,7 @@ let shelf = [],
   local = new Map(),
   theirs = new Map(),
   sent = ''; // progress here, and on the other side
+const known = new Set(); // saved movies the phone has been told about
 const inPlan = k => local.has(k);
 const live = () => mem.plan.filter(x => !x.gone);
 async function dl(x, on, keepIt) {
@@ -245,6 +246,9 @@ function savePref(k, val) {
   keep('prefs', ...(k === 'vol' ? ['us'] : []));
 }
 function took(d) {
+  // Tell the phone about new movies, so its gallery and video apps find them.
+  if (phone?.found)
+    for (const x of d.saved || []) if (x.file && !known.has(x.file)) (phone.found(x.file), known.add(x.file));
   shelf = d.saved || [];
   local = new Map(d.list.map(x => [x.k, x]));
   const p = Object.fromEntries(d.list.map(x => [x.k, Math.floor(x.got * 100)])),
@@ -255,7 +259,7 @@ function took(d) {
   }
   const left = d.list.filter(x => x.got < 1);
   try {
-    phone?.busy(left.length > 0);
+    phone?.busy(left.length > 0 || !!d.copying);
   } catch {}
   if (d.trouble && left.length) note(d.trouble);
   if (view === 'home') drawHome();

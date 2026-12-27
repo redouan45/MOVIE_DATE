@@ -140,6 +140,16 @@ function lost(c) {
   if (peer?.id !== PREFIX + room || peer?.disconnected) later(1000);
   else waiting();
 }
+// Whether a connection goes through a relay instead of straight to the other device. null: can't tell.
+async function relayed(c) {
+  try {
+    const all = await c.peerConnection.getStats(),
+      pair = [...all.values()].find(x => x.type === 'candidate-pair' && x.nominated);
+    return [pair.localCandidateId, pair.remoteCandidateId].some(id => all.get(id).candidateType === 'relay');
+  } catch {
+    return null;
+  }
+}
 const ping = () => send({ t: 'ping', a: Date.now() });
 setInterval(() => {
   if (!conn?.open) return;

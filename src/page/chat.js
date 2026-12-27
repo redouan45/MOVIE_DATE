@@ -36,6 +36,8 @@ function typing(on) {
 }
 let tt = 0;
 function toast(x) {
+  // Settings and full screen cover everything else, so the message goes inside them.
+  ($('set').open ? $('set') : document.fullscreenElement === stage ? stage : document.body).append($('toast'));
   $('toast').textContent = x;
   $('toast').classList.add('on');
   clearTimeout(tt);

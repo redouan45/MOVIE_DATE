@@ -1,5 +1,11 @@
 /* ---------- settings: kept by the program on this device, so each of you can have your own ---------- */
 const speed = n => (n >= 1000 ? `${n / 1000} MB/s` : `${n} KB/s`);
+let route = ''; // how the two devices are connected
+const how = async c => {
+  const relay = await relayed(c);
+  if (relay === null) return `Connected to ${them.name}.`;
+  return relay ? `Connected to ${them.name} through a relay.` : `Connected directly to ${them.name}.`;
+};
 const PRE = {
   Balanced: {},
   'Slow internet': { buffer: 120, cushion: 20, conns: 100, up: 50 },
@@ -16,16 +22,16 @@ const FIELDS = [
     n => (n ? gb(n * 1e6) : 'Whole movie'),
   ],
   [
-    'keep',
-    'After closing the app',
-    'Keeping it means the same movie opens faster next time.',
-    [0, 1],
-    n => (n ? 'Keep movie' : 'Delete it'),
+    'stay',
+    'Unfinished movies',
+    'Stay on this device, so you can carry on without downloading them again. The oldest go first if space runs low.',
+    [0, 7, 30],
+    n => (n ? `Keep ${n} days` : 'Delete on closing'),
   ],
   [
     'save',
     'Finished movies',
-    'Keep movies you watched in the cashed_movies folder, as normal files. Downloads for later are always kept.',
+    'Keep movies you watched as normal files. Downloads for later are always kept.',
     [1, 0],
     n => (n ? 'Keep them' : 'Don’t keep'),
   ],
@@ -45,6 +51,13 @@ const FIELDS = [
     n => `${n} seconds`,
   ],
   ['Download'],
+  [
+    'saver',
+    'Data saver',
+    'Loads about 5 minutes ahead instead of the whole movie, shares back very little, and makes downloads for later wait.',
+    [0, 1, 2],
+    n => ['Off', 'On mobile data', 'Always'][n],
+  ],
   [
     'conns',
     'Connections',
@@ -89,7 +102,12 @@ const FIELDS = [
     n => ({ ultrafast: 'Lowest', superfast: 'Low', veryfast: 'Medium', fast: 'High' })[n],
   ],
 ];
-const preset = k => ({ ...cfg.defaults, ...PRE[k], keep: cfg.keep, save: cfg.save, always: cfg.always });
+const preset = k => {
+  const { stay, save, saver, always } = cfg; // your own choices, whatever the preset
+  return { ...cfg.defaults, ...PRE[k], stay, save, saver, always };
+};
+// A computer can't tell when it's using a phone's hotspot, so there the data saver is only on or off.
+const choices = (k, list) => (k === 'saver' && !cfg.phone ? [0, 2] : list);
 function drawSettings() {
   const top = $('setl').scrollTop,
     hit = Object.keys(PRE).find(k => Object.entries(preset(k)).every(([a, b]) => cfg[a] === b));
@@ -107,12 +125,12 @@ function drawSettings() {
       ? make(
           'label',
           {},
-          make('span', { textContent: k === 'keep' && cfg.library ? 'Unfinished movies, after closing' : name }),
+          make('span', { textContent: name }),
           make('small', { textContent: hint }),
           make(
             'select',
-            { id: 'set-' + k, onchange: e => save({ [k]: list[e.target.selectedIndex] }) },
-            ...list.map(n => new Option(show(n), n, false, cfg[k] === n)),
+            { id: 'set-' + k, onchange: e => save({ [k]: choices(k, list)[e.target.selectedIndex] }) },
+            ...choices(k, list).map(n => new Option(show(n), n, false, cfg[k] === n)),
           ),
         )
       : make('h3', { textContent: k }),
@@ -123,13 +141,26 @@ function drawSettings() {
           'div',
           { className: 'us' },
           make('span', { textContent: `Saved movies: ${cfg.kept ? gb(cfg.kept) : 'none yet'}` }),
-          make('small', { textContent: cfg.library }),
-          make('button', {
-            type: 'button',
-            textContent: 'Open folder',
-            onclick: () => tellEngine('library').catch(() => {}),
-          }),
+          make('small', { textContent: cfg.movable ? folderName(cfg.library) : cfg.library }),
+          cfg.movable
+            ? make('button', { type: 'button', textContent: 'Change folder', onclick: () => phone?.pickFolder() })
+            : make('button', {
+                type: 'button',
+                textContent: 'Open folder',
+                onclick: () => tellEngine('library').catch(() => {}),
+              }),
         ),
+        ...(cfg.movable && cfg.moved
+          ? [
+              make(
+                'div',
+                { className: 'us' },
+                make('span', { textContent: 'Use the usual folder again' }),
+                make('small', { textContent: cfg.missing ? NOFOLDER() : 'Your saved movies move back to it.' }),
+                make('button', { type: 'button', textContent: 'Use it', onclick: () => moveTo('') }),
+              ),
+            ]
+          : []),
       ]
     : [];
   const disk = make(
@@ -175,6 +206,7 @@ function drawSettings() {
   seat.selectedIndex = mem.us?.seat ? 1 : 0;
   const us = [
     make('h3', { textContent: 'The two of you' }),
+    make('p', { textContent: route }),
     make(
       'label',
       {},
@@ -236,6 +268,26 @@ function drawSettings() {
   $('setl').replaceChildren(...(room ? us : []), make('h3', { textContent: 'Playback on this device' }), pre, ...rows);
   $('setl').scrollTop = top;
 }
+// ---- phone: the folder for finished movies
+const folderName = dir => dir.replace(/^\/storage\/emulated\/0\//, '').replaceAll('/', ' > ');
+const NOFOLDER = () =>
+  `“${folderName(cfg.missing)}” can’t be used right now, so new movies go to ${folderName(cfg.library)}.`;
+async function moveTo(dir) {
+  toast('Moving your movies…');
+  try {
+    const r = await tellEngine('place', JSON.stringify({ dir })),
+      x = await r.json();
+    if (!r.ok) throw Error(x.error);
+    cfg = x;
+    drawSettings();
+    toast(`Movies are now kept in ${folderName(cfg.library)}`);
+    took(await (await fetch('ready')).json());
+  } catch (e) {
+    toast(e.message || 'That didn’t work.');
+  }
+}
+// The phone answers with the folder you picked, or with nothing if it can't be used.
+window.phoneFolder = dir => (dir ? moveTo(dir) : toast('Choose a folder in the phone’s own storage.'));
 async function post(where, x = {}) {
   try {
     cfg = await (await tellEngine(where, JSON.stringify(x))).json();
@@ -265,6 +317,7 @@ $('setb').onclick = async () => {
   try {
     cfg = await (await fetch('settings')).json();
   } catch {}
+  route = conn?.open ? await how(conn) : '';
   drawSettings();
   $('set').showModal();
   $('setl').scrollTop = 0;

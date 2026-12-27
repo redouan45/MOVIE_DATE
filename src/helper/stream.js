@@ -190,5 +190,6 @@ const shelf = () =>
           many: e.many,
           size: e.size,
           at: e.at,
+          ...(PHONE && { file: savedAt(e) }),
         }))
     : [];

@@ -99,7 +99,7 @@ function drawHome() {
             ? m.looking
               ? `${gb(x.size)}, looking for people sharing it…`
               : m.waiting
-                ? `${gb(x.size)}, waits while you watch`
+                ? `${gb(x.size)}, ${m.saver ? (phoneData ? 'waits for Wi-Fi' : 'waits while the data saver is on') : 'waits while you watch'}`
                 : `${gb(x.size)}${m.down > 2e4 ? `, ${speedOf(m.down)}${eta((x.size * (1 - m.got)) / m.down)}` : m.peers ? '' : ', nobody is sharing it right now'}`
             : gb(x.size);
         two.hidden = both;

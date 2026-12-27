@@ -180,6 +180,7 @@ setInterval(async () => {
       : x.got >= 1
         ? 'Downloaded'
         : `${Math.floor(x.got * 100)}% downloaded, ${t}`;
+    if (x.saver) $('net').textContent += `. Data saver on, ${gb(x.data)} used`;
     if (x.got < 1 && ready && conn?.open && same() && fresh(mate))
       $('net').textContent += `. ${them.name} has ${Math.round(mate.ahead)} sec loaded`;
     if (busy && torrent) loading(x.peers ? `Getting the movie: ${t}` : 'Looking for people sharing this movie…');
@@ -194,6 +195,7 @@ function report(x) {
           wait: x.wait,
           soon: x.soon,
           small: x.small,
+          saver: x.saver,
           ahead: ahead(),
           speed: x.speed,
           at: Date.now(),

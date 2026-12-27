@@ -125,16 +125,7 @@ async function pour(b, at) {
   const dc = c.dataChannel;
   dc.bufferedAmountLowThreshold = 5e5;
   dc.addEventListener('bufferedamountlow', () => b.go?.());
-  c.peerConnection
-    .getStats()
-    .then(s => {
-      const x = [...s.values()],
-        p = x.find(y => y.type === 'candidate-pair' && y.nominated),
-        l = p && s.get(p.localCandidateId),
-        r = p && s.get(p.remoteCandidateId);
-      b.relay = l?.candidateType === 'relay' || r?.candidateType === 'relay';
-    })
-    .catch(() => {});
+  relayed(c).then(x => (b.relay = x));
   try {
     for (let o = at; o < b.size && live();) {
       while (live() && c.open && (dc.bufferedAmount > 2e6 || o - b.acked > AHEAD)) await wait(1000);

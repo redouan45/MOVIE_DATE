@@ -21,7 +21,7 @@ public class Keeper extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         try { startForeground(1, note("Downloading for later", -1)); } catch (RuntimeException e) { System.err.println("Keeper: " + e); stopSelf(); return START_NOT_STICKY; }
         if (on) return START_NOT_STICKY; on = true;
-        wake = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "moviedate:downloads"); wake.acquire(8 * 3600 * 1000L);
+        wake = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "moviedate:downloads"); wake.setReferenceCounted(false);
         WifiManager w = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE); if (w != null) { wifi = w.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "moviedate:downloads"); wifi.acquire(); }
         new Thread(new Runnable() { public void run() { watch(); } }).start();
         return START_NOT_STICKY;
@@ -30,16 +30,25 @@ public class Keeper extends Service {
         NotificationManager m = (NotificationManager) getSystemService(NOTIFICATION_SERVICE); int bad = 0;
         while (on) {
             try {
+                tellNetwork();
                 HttpURLConnection h = (HttpURLConnection) new URL(MainActivity.HOME + "ready").openConnection(java.net.Proxy.NO_PROXY); h.setConnectTimeout(3000); h.setReadTimeout(5000);
                 BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), "UTF-8")); StringBuilder b = new StringBuilder(); String l; while ((l = r.readLine()) != null) b.append(l); r.close();
-                JSONArray a = new JSONObject(b.toString()).getJSONArray("list"); double got = 0; int n = 0;
-                for (int i = 0; i < a.length(); i++) { double g = a.getJSONObject(i).getDouble("got"); got += g; if (g < 1) n++; }
+                JSONObject all = new JSONObject(b.toString()); JSONArray a = all.getJSONArray("list"); double got = 0; int n = 0; boolean copying = all.optBoolean("copying"), waiting = false;
+                for (int i = 0; i < a.length(); i++) { JSONObject x = a.getJSONObject(i); double g = x.getDouble("got"); got += g; if (g < 1) { n++; waiting |= x.optBoolean("saver"); } }
                 if (!on) return;
-                if (n == 0) { m.notify(2, note("Your movies are ready", 100)); stopSelf(); return; }
-                m.notify(1, note("Downloading for later", (int) (100 * got / a.length()))); bad = 0;
+                if (n == 0 && !copying) { m.notify(2, note("Your movies are ready", 100)); stopSelf(); return; }
+                boolean pause = waiting && !copying; // the data saver: let the phone sleep until there's Wi-Fi
+                if (pause) { if (wake.isHeld()) wake.release(); } else if (!wake.isHeld()) wake.acquire(8 * 3600 * 1000L);
+                m.notify(1, note(n == 0 ? "Saving your movies" : pause ? MainActivity.metered(this) ? "Waiting for Wi-Fi" : "Paused by the data saver" : "Downloading for later", a.length() == 0 ? -1 : (int) (100 * got / a.length()))); bad = 0;
             } catch (Exception e) { if (++bad > 6) { stopSelf(); return; } }
             SystemClock.sleep(5000);
         }
+    }
+    /** Lets the engine know if this is mobile data. */
+    void tellNetwork() throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL(MainActivity.HOME + "net").openConnection(java.net.Proxy.NO_PROXY); h.setConnectTimeout(3000); h.setReadTimeout(5000);
+        h.setRequestMethod("POST"); h.setRequestProperty("x-movie-date", "1"); h.setDoOutput(true);
+        OutputStream o = h.getOutputStream(); o.write(("{\"metered\":" + MainActivity.metered(this) + "}").getBytes("UTF-8")); o.close(); h.getResponseCode(); h.disconnect();
     }
     Notification note(String title, int pct) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT);

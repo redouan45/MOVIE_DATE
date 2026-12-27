@@ -195,7 +195,8 @@ function drawSheet() {
       at = mark(f),
       k = f.src,
       on = inPlan(k);
-    $('iload').textContent = `${gb(f.size)}${+at > 30 ? `, you stopped at ${fmt(+at)}` : ''}`;
+    $('iload').textContent =
+      `${gb(f.size)}${+at > 30 ? `, you stopped at ${fmt(+at)}` : ''}${phoneData ? '. You’re on mobile data.' : ''}`;
     $('ibtns').replaceChildren(
       make('button', {
         className: 'main',
@@ -224,7 +225,7 @@ function drawSheet() {
   const next = mem.recent.find(r => r.hash === p.hash),
     to = next && (next.end ? next.next : { i: next.i, ep: next.ep });
   $('iload').textContent =
-    `${p.vids.length} ${numbered(p) ? 'episodes' : 'videos'}. Tap one to watch it, or the arrow to download it for later.`;
+    `${p.vids.length} ${numbered(p) ? 'episodes' : 'videos'}. Tap one to watch it, or the arrow to download it for later.${phoneData ? ' You’re on mobile data.' : ''}`;
   $('ibtns').replaceChildren(
     ...(to
       ? [

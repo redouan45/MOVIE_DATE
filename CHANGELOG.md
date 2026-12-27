@@ -2,6 +2,14 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.9 (27 December 2026), Windows, Mac and Android
+- Unfinished movies stay for 7 days, so you can carry on without downloading them again. The oldest go first if space runs low
+- Data saver: loads about 5 minutes ahead, shares back very little, and makes downloads for later wait. On by itself when a phone is on mobile data
+- Android: finished movies are kept as normal files in Movies > `cashed_movies`, or in a folder you choose in Settings
+- Settings shows if the two of you are connected directly or through a relay
+- Messages now show on top of Settings and full screen
+- The code is split into smaller files, and there are tests for two people watching together, for storage and for the phone's page
+
 ## 2.8 (27 December 2026), Windows, Mac and Android
 - See-through player: the movie stays visible behind the progress line, buttons, chat box and menus
 - Phones: the time no longer overlaps the sound button

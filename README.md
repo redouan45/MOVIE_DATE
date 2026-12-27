@@ -6,9 +6,9 @@ Watch movies in sync from two homes, with chat and reactions over the picture. M
 
 | Version | Latest | Notes |
 | --- | --- | --- |
-| Windows | 2.8 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
-| Android | 2.8 | |
-| Mac | 2.8 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
+| Windows | 2.9 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
+| Android | 2.9 | Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
+| Mac | 2.9 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
 
 Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -20,7 +20,7 @@ Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md
 - `windows/`: the tray program, Movie Date.exe
 - `android/`: the Android app
 - `mac/`: the Mac menu bar app
-- `test/`: installs and uses the app on real Windows and Mac machines
+- `test/`: installs and uses the app on real Windows and Mac machines. `npm test` checks the rest on one computer (needs ffmpeg and Playwright)
 
 ## Building
 

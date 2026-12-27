@@ -8,6 +8,7 @@ import android.graphics.Rect;
 import android.net.*;
 import android.net.wifi.WifiManager;
 import android.os.*;
+import android.provider.DocumentsContract;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
@@ -43,9 +44,13 @@ public class MainActivity extends Activity {
         setupWeb(); take(getIntent());
         WifiManager w = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
         if (w != null) { wifi = w.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "moviedate"); wifi.setReferenceCounted(false); }
-        if (!started) { started = true; startEngine(); }
-        waitForEngine();
+        // Finished movies go to a normal folder, which needs permission. Without it they stay inside the app.
+        if (started) waitForEngine();
+        else if (asked = checkSelfPermission(WRITE) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{WRITE}, 3);
+        else begin();
     }
+
+    void begin() { if (!started) { started = true; startEngine(); } waitForEngine(); }
 
     void setupWeb() {
         WebSettings s = web.getSettings();
@@ -79,6 +84,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int code, int result, Intent d) {
+        if (code == 4) { choosing = false; if (result == RESULT_OK && d != null && d.getData() != null) js("window.phoneFolder&&phoneFolder(" + JSONObject.quote(pathOf(d.getData())) + ")"); return; }
         if (code != 1 || picking == null) return;
         Uri[] got = null;
         if (result == RESULT_OK && d != null) {
@@ -89,12 +95,25 @@ public class MainActivity extends Activity {
         picking.onReceiveValue(got); picking = null;
     }
 
+    // ---- the folder for finished movies
+    boolean choosing;
+    /** The normal path of a folder picked in Android's own picker, or nothing if it isn't in the phone's own storage. */
+    static String pathOf(Uri tree) {
+        String id = DocumentsContract.getTreeDocumentId(tree), own = Environment.getExternalStorageDirectory().getPath();
+        if (id.startsWith("raw:")) return id.substring(4);
+        if (!"com.android.externalstorage.documents".equals(tree.getAuthority())) return "";
+        if (id.startsWith("primary:")) return own + "/" + id.substring(8);
+        if (id.startsWith("home:")) return own + "/Documents/" + id.substring(5);
+        return "";
+    }
+    static boolean metered(Context c) { ConnectivityManager m = (ConnectivityManager) c.getSystemService(CONNECTIVITY_SERVICE); return m != null && m.isActiveNetworkMetered(); }
+
     // ---- received files
     static final String WRITE = "android.permission.WRITE_EXTERNAL_STORAGE";
     boolean asked; volatile boolean busy;
     File inbox() { File space = getExternalFilesDir(null); return new File(space == null ? getFilesDir() : space, "received"); }
     void js(final String code) { ui.post(new Runnable() { public void run() { web.evaluateJavascript(code, null); } }); }
-    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { js("window.phoneReady&&phoneReady()"); }
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { if (code == 3) begin(); else js("window.phoneReady&&phoneReady()"); }
 
     final class Phone {
         /** Returns true when there's nothing to wait for; otherwise phoneReady() is called once the person has answered. */
@@ -112,6 +131,13 @@ public class MainActivity extends Activity {
                 js("window.phoneSaved&&phoneSaved(" + JSONObject.quote(path) + "," + ok + ")");
             } }).start();
         }
+        /** Opens Android's folder picker. phoneFolder() gets the answer. */
+        @JavascriptInterface public void pickFolder() { ui.post(new Runnable() { public void run() {
+            try { choosing = true; startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 4); } catch (ActivityNotFoundException e) { choosing = false; js("phoneFolder('')"); }
+        } }); }
+        /** Tells the gallery and video apps about a new movie. */
+        @JavascriptInterface public void found(String path) { android.media.MediaScannerConnection.scanFile(MainActivity.this, new String[]{path}, null, null); }
+        @JavascriptInterface public boolean metered() { return MainActivity.metered(MainActivity.this); }
         /** True while something is downloading for later, so it can carry on when you switch apps. */
         @JavascriptInterface public void busy(boolean on) { busy = on; }
         @JavascriptInterface public void downloads() { ui.post(new Runnable() { public void run() {
@@ -153,6 +179,8 @@ public class MainActivity extends Activity {
                 Engine.run(dir.getPath(), log.getPath(), new String[]{
                     "HOME", getFilesDir().getPath(), "TMPDIR", getCacheDir().getPath(), "NO_OPEN", "1", "PORT", "8798",
                     "MOVIEDATE_DIR", new File(space, "movie").getPath(), "MOVIEDATE_DOWNLOADS", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).getPath(), "MOVIEDATE_FILES", inbox().getPath(),
+                    "MOVIEDATE_LIBRARY", new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "cashed_movies").getPath(),
+                    "MOVIEDATE_STORAGE", Environment.getExternalStorageDirectory().getPath(), "MOVIEDATE_METERED", metered(MainActivity.this) ? "1" : "",
                     "MOVIEDATE_CONF", new File(getFilesDir(), "settings.json").getPath(), "MOVIEDATE_FFMPEG", ff
                 }, new String[]{"node", "--max-old-space-size=384", new File(dir, "helper.cjs").getPath()});
             } catch (final Throwable e) { ui.post(new Runnable() { public void run() { failed(String.valueOf(e)); } }); }
@@ -197,7 +225,7 @@ public class MainActivity extends Activity {
             .setPositiveButton("Close", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { stopService(new Intent(MainActivity.this, Keeper.class)); finish(); } }).show();
     }
     @Override protected void onResume() { super.onResume(); web.onResume(); stopService(new Intent(this, Keeper.class)); if (wifi != null) wifi.acquire(); }
-    @Override protected void onPause() { super.onPause(); if (busy && picking == null) Keeper.start(this); if (picking == null) web.onPause(); if (wifi != null) wifi.release(); }
+    @Override protected void onPause() { super.onPause(); boolean back = picking != null || choosing; if (busy && !back) Keeper.start(this); if (!back) web.onPause(); if (wifi != null) wifi.release(); }
     // Node can only start once per process, so leaving the app ends the process.
     @Override protected void onDestroy() { super.onDestroy(); web.destroy(); if (isFinishing()) android.os.Process.killProcess(android.os.Process.myPid()); }
 }

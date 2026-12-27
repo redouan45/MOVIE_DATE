@@ -18,6 +18,7 @@ function both() {
     soon: Math.max(...l.map(x => x.soon)),
     speed: w.speed,
     small: w === a && a.small,
+    saver: w === a && a.saver,
     who: w === a ? 'Your' : `${them.name}’s`,
     two: l.length > 1,
   };
@@ -36,6 +37,8 @@ function verdict() {
   if (x.wait > 1e5 && x.known) return `${x.who} side isn’t receiving anything. Still looking.`;
   if (!x.known) return 'Checking your speed…';
   const go = here() > 1 ? 'carry on' : 'start';
+  if (x.small && x.saver)
+    return 'It may pause: your internet is too slow for the data saver. You can turn it off in Settings.';
   if (x.small) return `It may pause. Set Cache size to “Whole movie” in Settings.`;
   if (x.wait <= 8) {
     if (told) {

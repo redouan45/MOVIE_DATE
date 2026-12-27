@@ -169,6 +169,22 @@ setInterval(() => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && helper) fetch('here').catch(() => {});
 });
+// The phone knows when it's on mobile data, and the engine needs to know too.
+let phoneData = false;
+function watchData() {
+  if (!phone?.metered) return;
+  const look = () => {
+    const now = phone.metered();
+    if (now !== cfg.metered)
+      tellEngine('net', JSON.stringify({ metered: now })).then(
+        () => (cfg.metered = now),
+        () => {},
+      );
+    phoneData = now;
+  };
+  look();
+  setInterval(look, 5000);
+}
 (async () => {
   await alone();
   $('name').value = store.get('moviedate:name') || '';
@@ -185,9 +201,11 @@ document.addEventListener('visibilitychange', () => {
     $('pairmsg').textContent = 'Open the Movie Date program on this device, then use the page it opens.';
     return;
   }
+  watchData();
   try {
     took(await (await fetch('ready')).json());
   } catch {}
+  if (cfg.missing) toast(NOFOLDER());
   try {
     if ((await (await tellEngine('claim/' + me)).json()).wait) await nap(2600);
   } catch {} // another browser had it open: let it step back first
