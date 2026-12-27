@@ -3,12 +3,22 @@
   "version": "2.8.0",
   "private": true,
   "description": "Watch movies in sync, just the two of us",
-  "scripts": { "build": "node build.js" },
-  "dependencies": { "webtorrent": "1.9.7" },
+  "scripts": {
+    "build": "node build.js",
+    "test": "npm run build && node test/two.js"
+  },
+  "dependencies": {
+    "webtorrent": "1.9.7"
+  },
   "devDependencies": {
     "@fontsource-variable/figtree": "5.3.1",
     "@fontsource/limelight": "5.3.1",
     "esbuild": "0.28.2",
     "peerjs": "1.5.5"
+  },
+  "prettier": {
+    "printWidth": 120,
+    "singleQuote": true,
+    "arrowParens": "avoid"
   }
 }

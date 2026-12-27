@@ -15,8 +15,9 @@ Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md
 
 ## How it fits together
 
-- `src/helper.js`: the program that runs on each device. It downloads the movie and hands it to the page. It only listens on 127.0.0.1.
-- `src/page.html`: everything you see. The two pages talk directly to each other over WebRTC (PeerJS introduces them).
+- `src/helper/`: the program that runs on each device. It downloads the movie and hands it to the page. It only listens on 127.0.0.1.
+- `src/page/`: everything you see. The two pages talk directly to each other over WebRTC (PeerJS introduces them).
+- `build.js` joins the files of each into one, in the order it lists. They share their variables, so they aren't separate modules.
 - `windows/`: the tray program, Movie Date.exe
 - `android/`: the Android app
 - `mac/`: the Mac menu bar app

@@ -1,0 +1,49 @@
+/* Settings. {} uses the free public PeerJS server, only to introduce the two browsers.
+   To run your own: {host:'example.com',port:443,secure:true,path:'/'} */
+const SERVER = window.PEER_CONFIG || {};
+const PREFIX = 'moviedate-v2-';
+
+const $ = id => document.getElementById(id);
+let cfg = { buffer: 45, cushion: 6, always: 0 };
+const v = $('v'),
+  stage = $('stage'),
+  phone = window.MovieDatePhone;
+const store = {
+  get(k) {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set(k, x) {
+    try {
+      localStorage.setItem(k, x);
+    } catch {}
+  },
+};
+const rand = n =>
+  [...crypto.getRandomValues(new Uint8Array(n))].map(x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+const me = rand(10),
+  dev = store.get('moviedate:dev') || rand(10);
+store.set('moviedate:dev', dev);
+const fmt = s => {
+  s = Math.max(0, Math.floor(s || 0));
+  const h = Math.floor(s / 3600),
+    m = Math.floor(s / 60) % 60,
+    x = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
+};
+
+let myName = '',
+  room = '',
+  peer = null,
+  conn = null,
+  timer = 0,
+  lastSeen = 0;
+let them = { name: 'Your partner', known: false, file: null, magnet: null };
+let file = null,
+  ready = false;
+let S = { playing: false, pos: 0, at: 0, rev: 0, by: me }; // the shared playback state; "at" is in this device's clock
+let offset = null,
+  samples = []; // partner's clock minus ours

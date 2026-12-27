@@ -1,11 +1,70 @@
 // Makes the two files every version runs: dist/helper.cjs (the program) and dist/index.html (the page).
-const fs = require('fs'), path = require('path');
-const at = (...p) => path.join(__dirname, ...p), b64 = p => fs.readFileSync(at('node_modules', p)).toString('base64');
+const fs = require('fs'),
+  path = require('path');
+const esbuild = require('esbuild');
+
+// Each side is one program, written in several files that share their variables. They're joined in this order.
+const HELPER = [
+  'setup',
+  'settings',
+  'library',
+  'storage',
+  'torrents',
+  'later',
+  'speed',
+  'reading',
+  'sent-files',
+  'stream',
+  'video',
+  'server',
+];
+const PAGE = [
+  'setup',
+  'connection',
+  'sync',
+  'memory',
+  'movies',
+  'titles',
+  'lists',
+  'home',
+  'settings',
+  'player',
+  'subtitles',
+  'files',
+  'chat',
+  'controls',
+  'startup',
+];
+
+const at = (...p) => path.join(__dirname, ...p),
+  read = (...p) => fs.readFileSync(at(...p), 'utf8');
+const join = (folder, names) => names.map(n => read('src', folder, n + '.js')).join('\n');
+const font = (name, file, weight = '') => {
+  const data = fs.readFileSync(at('node_modules', file)).toString('base64');
+  return `@font-face{font-family:${name};${weight}src:url(data:font/woff2;base64,${data})}`;
+};
+
 fs.mkdirSync(at('dist'), { recursive: true });
-require('esbuild').buildSync({ entryPoints: [at('src/helper.js')], bundle: true, platform: 'node', target: 'node18', external: ['utp-native', 'bufferutil', 'utf-8-validate', 'fsevents'], outfile: at('dist/helper.cjs'), logLevel: 'warning' });
-const font = (name, weight, file) => `@font-face{font-family:${name};${weight}src:url(data:font/woff2;base64,${b64(file)})}`;
-const fonts = font('Limelight', '', '@fontsource/limelight/files/limelight-latin-400-normal.woff2') + font('Figtree', 'font-weight:300 900;', '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2');
-const peer = fs.readFileSync(at('node_modules/peerjs/dist/peerjs.min.js'), 'utf8').replace(/\n?\/\/# sourceMappingURL.*/, '');
-const page = fs.readFileSync(at('src/page.html'), 'utf8').replace('/*FONTS*/', () => fonts).replace('/*PEERJS*/', () => '/* PeerJS 1.5.5, MIT licence, peerjs.com */\n' + peer);
+esbuild.buildSync({
+  stdin: { contents: join('helper', HELPER), resolveDir: __dirname, sourcefile: 'src/helper.js' },
+  bundle: true,
+  platform: 'node',
+  target: 'node18',
+  external: ['utp-native', 'bufferutil', 'utf-8-validate', 'fsevents'],
+  outfile: at('dist/helper.cjs'),
+  logLevel: 'warning',
+});
+
+const parts = {
+  FONTS:
+    font('Limelight', '@fontsource/limelight/files/limelight-latin-400-normal.woff2') +
+    font('Figtree', '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2', 'font-weight:300 900;'),
+  STYLE: read('src/page/style.css'),
+  PEERJS:
+    '/* PeerJS 1.5.5, MIT licence, peerjs.com */\n' +
+    read('node_modules/peerjs/dist/peerjs.min.js').replace(/\n?\/\/# sourceMappingURL.*/, ''),
+  SCRIPT: `{\n${join('page', PAGE)}}`,
+};
+const page = read('src/page/index.html').replace(/\/\*(FONTS|STYLE|PEERJS|SCRIPT)\*\//g, (_, name) => parts[name]);
 fs.writeFileSync(at('dist/index.html'), page);
 console.log('Built dist/helper.cjs and dist/index.html');

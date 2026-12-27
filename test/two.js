@@ -8,9 +8,11 @@ const FLAGS = ['--autoplay-policy=no-user-gesture-required', '--disable-features
 const MEET = { host: '127.0.0.1', port: 9300, path: '/', secure: false, config: { iceServers: [] } };
 const text = (page, id) => page.evaluate(id => document.getElementById(id).textContent, id);
 const connected = page => page.evaluate(() => document.getElementById('status').classList.contains('on'));
-const film = page => page.evaluate(() => ({ at: v.currentTime, now: Date.now() / 1000, paused: v.paused, wide: v.videoWidth }));
+const film = page =>
+  page.evaluate(() => ({ at: v.currentTime, now: Date.now() / 1000, paused: v.paused, wide: v.videoWidth }));
 
-async function apart(a, b) { // how far the two pictures are from each other, in milliseconds
+async function apart(a, b) {
+  // how far the two pictures are from each other, in milliseconds
   const [x, y] = await Promise.all([film(a), film(b)]);
   return Math.round((x.at - x.now - (y.at - y.now)) * 1000);
 }
@@ -19,11 +21,14 @@ async function apart(a, b) { // how far the two pictures are from each other, in
   introduce(MEET.port);
   const seed = await share(makeFilm(path.join(temp(), 'Test Film 2026.mkv'), { seconds: 150, rate: 6 }), 9301);
   const [one, two] = await Promise.all([new Engine(8821).start(), new Engine(8822).start()]);
-  const browser = await chromium.launch({ args: FLAGS }), errors = [];
+  const browser = await chromium.launch({ args: FLAGS }),
+    errors = [];
   const visit = async engine => {
     const page = await (await browser.newContext({ viewport: { width: 1100, height: 700 } })).newPage();
     page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(x => { window.PEER_CONFIG = x }, MEET);
+    await page.addInitScript(x => {
+      window.PEER_CONFIG = x;
+    }, MEET);
     await page.goto(engine.url);
     return page;
   };
@@ -37,7 +42,7 @@ async function apart(a, b) { // how far the two pictures are from each other, in
   await b.fill('#name', 'Ben');
   await b.fill('#code', code);
   await b.click('#join');
-  ok('two people meet', await until(async () => await connected(a) && await connected(b)), await text(a, 'status'));
+  ok('two people meet', await until(async () => (await connected(a)) && (await connected(b))), await text(a, 'status'));
 
   await a.fill('#magnet', seed.uri);
   await a.click('#mform button');
@@ -47,8 +52,13 @@ async function apart(a, b) { // how far the two pictures are from each other, in
   await Promise.all([loaded(a), loaded(b)]);
   await b.click('#big');
   await nap(6000);
-  let x = await film(a), gap = await apart(a, b);
-  ok('plays in sync, started by the other person', !x.paused && x.at > 3 && x.wide > 0 && Math.abs(gap) < 150, `${gap} ms apart`);
+  let x = await film(a),
+    gap = await apart(a, b);
+  ok(
+    'plays in sync, started by the other person',
+    !x.paused && x.at > 3 && x.wide > 0 && Math.abs(gap) < 150,
+    `${gap} ms apart`,
+  );
 
   await a.evaluate(() => document.getElementById('fwd').click());
   await nap(5000);
@@ -70,8 +80,14 @@ async function apart(a, b) { // how far the two pictures are from each other, in
   await b.evaluate(() => {
     const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'readyState').get;
     let short = true;
-    Object.defineProperty(v, 'readyState', { get() { return short ? 2 : real.call(this) } });
-    setTimeout(() => { short = false }, 6000);
+    Object.defineProperty(v, 'readyState', {
+      get() {
+        return short ? 2 : real.call(this);
+      },
+    });
+    setTimeout(() => {
+      short = false;
+    }, 6000);
   });
   ok('when one side runs out, both wait', await until(async () => (await film(a)).paused && (await film(b)).paused, 6));
   ok('then both carry on', await until(async () => !(await film(a)).paused && !(await film(b)).paused, 30));
@@ -80,9 +96,12 @@ async function apart(a, b) { // how far the two pictures are from each other, in
   ok('still in sync', Math.abs(gap) < 200, `${gap} ms apart`);
 
   await b.context().close();
-  ok('when someone leaves, the other pauses', await until(async () => !(await connected(a)) && (await film(a)).paused, 25));
+  ok(
+    'when someone leaves, the other pauses',
+    await until(async () => !(await connected(a)) && (await film(a)).paused, 25),
+  );
   b = await visit(two);
-  ok('coming back reconnects by itself', await until(async () => await connected(a) && await connected(b), 60));
+  ok('coming back reconnects by itself', await until(async () => (await connected(a)) && (await connected(b)), 60));
   ok('and remembers the film', await until(async () => /Test Film/.test(await text(b, 'recent')), 10));
 
   ok('no errors on the pages', !errors.length, errors.join(' | '));
