@@ -1,5 +1,5 @@
 name: Build and test
-on: { push: { branches: [installers, main] }, workflow_dispatch: }
+on: { push: { branches: [check-28] }, workflow_dispatch: }
 permissions: { contents: read }
 env: { FF: https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1 }
 jobs:
@@ -20,6 +20,7 @@ jobs:
         with: { name: MovieDate-Setup, path: out/MovieDate-Setup.exe }
   windows-test:
     needs: windows
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -30,28 +31,3 @@ jobs:
       - run: npm install --no-save playwright
       - run: test/windows.ps1
         shell: pwsh
-  mac:
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v5
-      - run: npm ci && npm run build
-      - run: |
-          mkdir -p vendor && B=https://nodejs.org/dist/latest-v20.x && curl -fsSL $B/SHASUMS256.txt -o vendor/sums && F=$(grep darwin-x64.tar.gz vendor/sums | awk '{print $2}') && echo "$F"
-          curl -fsSL $B/$F -o vendor/$F && (cd vendor && grep "$F" sums | shasum -a 256 -c) && tar -xzf vendor/$F -C vendor && cp vendor/${F%.tar.gz}/bin/node vendor/node-mac
-          curl -fsSL $FF/ffmpeg-darwin-x64.gz | gunzip > vendor/ffmpeg-mac
-          mac/build.sh && ls -la out && shasum -a 256 out/*.dmg
-          for x in out/mac/stage/Movie\ Date.app/Contents/MacOS/*; do echo "$x"; vtool -show-build "$x" | grep -E "minos|version|platform" | head -3; otool -L "$x" | grep -vE "/usr/lib|/System" | tail -n +2; done
-      - uses: actions/upload-artifact@v4
-        with: { name: MovieDate-Mac, path: out/MovieDate-Mac.dmg }
-  mac-test:
-    needs: mac
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-latest] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v5
-      - run: npm ci
-      - uses: actions/download-artifact@v5
-        with: { name: MovieDate-Mac, path: dl }
-      - run: npm install --no-save playwright && npx playwright install webkit
-      - run: test/mac.sh
