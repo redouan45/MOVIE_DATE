@@ -11,20 +11,8 @@ const WebTorrent = require('webtorrent'),
 
 const PORT = +process.env.PORT || 8798;
 const HOME = process.env.MOVIEDATE_DIR || path.join(os.homedir(), '.movie-date', 'movies');
-// Where finished movies are kept as normal files (Windows: cashed_movies, next to Movie Date.exe). Without it, movies stay in pieces.
-const LIB = !process.env.MOVIEDATE_LIBRARY
-  ? ''
-  : [process.env.MOVIEDATE_LIBRARY, path.join(path.dirname(HOME), 'cashed_movies')].find(d => {
-      try {
-        fs.mkdirSync(path.join(d, '.unfinished'), { recursive: true });
-        fs.writeFileSync(path.join(d, '.unfinished', '.check'), '');
-        fs.unlinkSync(path.join(d, '.unfinished', '.check'));
-        return true;
-      } catch {
-        return false;
-      }
-    }) || '';
-const DIR = LIB ? path.join(LIB, '.unfinished') : HOME;
+const PHONE = process.platform === 'android' || !!process.env.MOVIEDATE_PHONE,
+  MB = 1e6;
 const PAGE = path.join(__dirname, 'index.html');
 const bundled = path.join(__dirname, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
 const FF = [

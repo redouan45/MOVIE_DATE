@@ -59,7 +59,7 @@ async function feed(me, f, a, b, res, video) {
     r.done = true;
     me.readers.delete(r);
     // Browsers close and reopen the connection while buffering, so keep downloading ahead in between.
-    if (video && limit(me) && cur === me && ![...me.readers].some(x => x.video)) {
+    if (video && reach(me) && cur === me && ![...me.readers].some(x => x.video)) {
       release(me.linger);
       me.linger = r;
     } else release(r);
@@ -123,19 +123,29 @@ function change(x) {
     console.log('Couldn’t save settings:', e.message);
   }
   applyNet();
-  if (cur && cur.t && cur.t.ready && was.cache !== set.cache) {
-    background(cur);
-    if (!limit(cur)) {
-      release(cur.linger);
-      cur.linger = null;
-    }
-    for (const r of cur.readers)
-      if (r.video) {
-        release(r);
-        aim(r);
-      }
-    trim(cur);
+  if (was.cache !== set.cache || was.saver !== set.saver) loadAgain();
+}
+// Starts loading the right amount ahead, after a change of cache or data saver.
+function loadAgain() {
+  balance();
+  if (!cur || !cur.t || !cur.t.ready) return;
+  background(cur);
+  if (!reach(cur)) {
+    release(cur.linger);
+    cur.linger = null;
   }
+  for (const r of cur.readers)
+    if (r.video) {
+      release(r);
+      aim(r);
+    }
+  trim(cur);
+}
+function onMobileData(yes) {
+  if (yes === metered) return;
+  metered = yes;
+  applyNet();
+  loadAgain();
 }
 const used = () => {
   let n = 0;
@@ -159,13 +169,17 @@ const report = () => {
     ffmpeg: !!FF,
     phone: PHONE,
     library: LIB,
+    movable: PHONE && !!LIB,
+    moved: !!mem.place,
+    missing: PHONE && mem.place && LIB !== mem.place ? mem.place : '',
+    metered,
     kept: LIB ? Object.values(mem.lib).reduce((a, e) => a + (e.done ? e.size : 0), 0) : 0,
   };
 };
 const shelf = () =>
   LIB
     ? Object.entries(mem.lib)
-        .filter(([, e]) => e.done)
+        .filter(([, e]) => e.done && (!e.root || isFolder(e.root)))
         .map(([k, e]) => ({
           k,
           uri: e.uri,

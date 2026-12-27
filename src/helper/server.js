@@ -72,6 +72,8 @@ const server = http.createServer(async (req, res) => {
               got: f ? f.progress : 0,
               used: t.pieceLength ? spare(me) : 0,
               limit: limit(me),
+              data: t.received + t.uploaded,
+              saver: lean(),
               rushed: me.rushed || 0,
               asked: me.asked || 0,
               ...(f && +u.searchParams.get('dur') > 0
@@ -91,7 +93,7 @@ const server = http.createServer(async (req, res) => {
         t = me && me.t;
       return end(res, 200, { peers: t ? t.numPeers : 0, down: t ? t.downloadSpeed : 0 });
     }
-    if (a === 'ready') return end(res, 200, { list: ready(), trouble, saved: shelf() });
+    if (a === 'ready') return end(res, 200, { list: ready(), trouble, saved: shelf(), copying: jobs.length > 0 });
     if (a === 'library' && LIB && fromPage) {
       reveal(null);
       return end(res, 200);
@@ -119,12 +121,20 @@ const server = http.createServer(async (req, res) => {
     if (a === 'raw') return raw(req, res, b);
     if (a === 'mse') return mse(req, res, b, u.searchParams);
     if (a === 'probe') return FF && (localFile(b) || find(b)) ? end(res, 200, await probe(b)) : end(res, 200, null);
+    if (a === 'net' && fromPage) {
+      onMobileData(JSON.parse(await readBody(req, 100)).metered === true);
+      return end(res, 200);
+    }
+    if (a === 'place' && fromPage) {
+      await choosePlace(JSON.parse(await readBody(req, 4e3)).dir);
+      return end(res, 200, report());
+    }
     if (a === 'settings' && req.method === 'GET') return end(res, 200, report());
     if ((a === 'settings' || a === 'clear') && fromPage) {
       const s = String(await readBody(req, 2e3));
       if (a === 'clear') {
         if (cur && cur.t && cur.t.ready) trim(cur, true);
-        wipe(...tors.keys());
+        wipe(tors.keys(), true);
       } else change(JSON.parse(s));
       return end(res, 200, report());
     }
@@ -156,9 +166,11 @@ const server = http.createServer(async (req, res) => {
     if ((a === 'memory' || a === 'plan') && fromPage) {
       const x = JSON.parse(await readBody(req, 1e6));
       if (a === 'memory') {
+        const gone = x.recent && mem.recent.some(r => !x.recent.some(y => y.hash === r.hash));
         for (const k of ['us', 'recent', 'marks', 'plan', 'watch', 'history', 'prefs'])
           if (x[k] !== undefined) mem[k] = x[k];
         remember();
+        if (gone) wipe(tors.keys()); // taken off the Continue list
         return end(res, 200);
       }
       if (!LINK.test(x.uri) || !Number.isInteger(x.i) || x.i < 0)

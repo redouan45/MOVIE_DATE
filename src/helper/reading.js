@@ -6,11 +6,11 @@ const find = k => {
     f = me && me.t && me.t.ready && me.t.files[+m[2]];
   return f ? { me, f, i: +m[2] } : null;
 };
-// How far ahead to download for a reader: to the end of the file, or as far as the cache allows.
+// How far ahead to download for a reader: to the end of the file, or as far as the cache or the data saver allows.
 function aim(r) {
   const t = r.t;
   if (t.destroyed || r.done) return;
-  const far = limit(r.me) && r.video ? pieces(r.me, 0.7) : 0,
+  const far = r.video ? reach(r.me) : 0,
     to = far ? Math.min(r.last, r.p + far - 1) : r.last;
   if (r.sel && r.sel[1] === to && r.sel[0] <= r.p) return;
   if (r.sel && to > r.sel[1] && to !== r.last && to - r.sel[1] < far / 8 && r.sel[0] <= r.p) return;
@@ -25,14 +25,14 @@ const release = r => {
   }
 };
 function background(me) {
-  // the whole movie downloads in the background unless the cache is limited
+  // the whole movie downloads in the background unless only the next part should
   const f = me.t.files[me.sel];
   if (!f) return;
   if (me.bg) {
     f.deselect();
     me.bg = false;
   }
-  if (!limit(me)) {
+  if (!reach(me)) {
     f.select();
     me.bg = true;
   }

@@ -7,6 +7,7 @@ async function plan(magnet, i, on, keepIt) {
     const me = tors.get(hash),
       f = me && me.t && me.t.files[i];
     if (!f || !VIDEO.test(f.name)) throw Error('That video isn’t in this torrent.');
+    makeRoom(f.length * (1 - f.progress) + 300 * MB);
     if (free(DIR) < f.length * (1 - f.progress) + 300 * MB)
       throw Error('There isn’t enough free space on this device.');
     me.plan.add(i);
@@ -33,7 +34,7 @@ async function plan(magnet, i, on, keepIt) {
         for (let p = f._startPiece; p <= f._endPiece; p++)
           if (me.have.has(p) && !planned(me, p) && !within(me, me.sel, p)) drop(me, p);
       }
-    } else if (!left.length) wipe(cur ? cur.hash : '');
+    } else if (!left.length) wipe(cur ? [cur.hash] : []);
   }
   remember();
   balance();
@@ -55,7 +56,7 @@ function balance() {
     if (me.t && me.t.ready && !me.t.destroyed)
       for (const i of me.plan) {
         const f = me.t.files[i],
-          want = f.progress < 1 && (!watching || (me === c && i === c.sel));
+          want = f.progress < 1 && !lean() && (!watching || (me === c && i === c.sel));
         if (want && !me.on.has(i)) {
           me.on.add(i);
           me.t.select(f._startPiece, f._endPiece, 0.5);
@@ -63,8 +64,10 @@ function balance() {
       }
 }
 setInterval(balance, 3000);
+// Already saved, but the folder can't be reached now: don't download it again.
+const outOfReach = h => savedOf(h).some(i => saved(h, i).done && !isFolder(rootOf(saved(h, i))));
 const resume = () => {
-  for (const h in mem.dl) if (!tors.has(h)) add(mem.dl[h].uri).catch(() => {});
+  for (const h in mem.dl) if (!tors.has(h) && !outOfReach(h)) add(mem.dl[h].uri).catch(() => {});
   if (LIB)
     for (const [k, e] of Object.entries(mem.lib))
       if (!e.done && !tors.has(k.slice(0, 40)) && !jobs.some(j => j.k === k)) add(e.uri).catch(() => {});
@@ -82,6 +85,7 @@ const ready = () =>
         got: f ? f.progress : 0,
         looking: !f,
         waiting: !!f && f.progress < 1 && !me.on.has(i),
+        saver: lean(),
         peers: t ? t.numPeers : 0,
         down: f && f.progress < 1 && me.on.has(i) ? t.downloadSpeed : 0,
       };

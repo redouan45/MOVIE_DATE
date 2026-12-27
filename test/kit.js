@@ -100,6 +100,7 @@ class Engine {
     for (const out of ['stdout', 'stderr'])
       this.process[out].on('data', d => {
         this.log += d;
+        if (process.env.LOG) process.stderr.write(d);
       });
     if (!(await until(() => this.get('hello'), 20))) throw Error('The engine didn’t start: ' + this.log);
     return this;

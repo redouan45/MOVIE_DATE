@@ -80,7 +80,7 @@ function outlook(me, at, ahead, dur) {
     rate = f.length / dur,
     real = pace(me),
     D = Math.max(1, (real || 0) * 0.85),
-    far = limit(me) ? pieces(me, 0.7) : Infinity;
+    far = reach(me) || Infinity;
   me.ahead = ahead;
   me.told = Date.now();
   me.rate = rate;
@@ -91,7 +91,7 @@ function outlook(me, at, ahead, dur) {
     soon = 0;
   for (let p = first; p <= f._endPiece; p++)
     if (t.pieces[p] && !t.bitfield.get(p)) {
-      if (p - first > far) break; // a limited cache can't hold more than this
+      if (p - first > far) break; // it won't load further than this for now
       missing += t.pieces[p].missing;
       const due = ahead + Math.max(0, p * size - from) / rate,
         w = missing / D - due;
@@ -104,7 +104,7 @@ function outlook(me, at, ahead, dur) {
     soon: Math.min(1e6, soon),
     speed: real || 0,
     rate,
-    small: !!limit(me) && missing > 0 && real !== null && real * 0.85 < rate,
+    small: !!reach(me) && missing > 0 && real !== null && real * 0.85 < rate,
   };
 }
 // When playback is about to run out, blocks stuck with slow people are also asked from faster ones. The first copy wins.
@@ -114,7 +114,7 @@ setInterval(() => {
     t = me && me.t;
   if (!t || !t.ready || t.destroyed || t.wires.length < 2 || process.env.NO_RUSH) return;
   // Asking twice costs some download, so be generous only when there's speed to spare. Otherwise only step in for someone who has stopped sending.
-  const room = (pace(me) || 0) > me.rate * 1.5;
+  const room = !lean() && (pace(me) || 0) > me.rate * 1.5;
   if (Date.now() - me.told < 5000 && me.ahead > (room ? 15 : 10)) return;
   const now = Date.now(),
     quiet = w =>

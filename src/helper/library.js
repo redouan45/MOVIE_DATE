@@ -3,8 +3,9 @@
 function saved(h, i) {
   return LIB ? mem.lib[`${h}-${i}`] : undefined;
 }
+const rootOf = e => e.root || LIB; // a phone notes the folder, because you can choose another one
 function savedAt(e, done = e.done) {
-  return path.join(LIB, ...e.path.split('/')) + (done ? '' : '.part');
+  return path.join(rootOf(e), ...e.path.split('/')) + (done ? '' : '.part');
 }
 function savedOf(h) {
   return LIB
@@ -13,12 +14,19 @@ function savedOf(h) {
         .map(k => +k.slice(41))
     : [];
 }
+const isFolder = d => {
+  try {
+    return fs.statSync(d).isDirectory();
+  } catch {
+    return false;
+  }
+};
 function checkSaved() {
-  // a file you deleted or moved yourself is forgotten, not downloaded again
+  // A file you deleted or moved yourself is forgotten, not downloaded again. If the whole folder can't be reached, wait.
   if (!LIB) return;
   let n = 0;
   for (const [k, e] of Object.entries(mem.lib))
-    if (e.done && !fs.existsSync(savedAt(e))) {
+    if (e.done && isFolder(rootOf(e)) && !fs.existsSync(savedAt(e))) {
       const h = k.slice(0, 40),
         d = mem.dl[h];
       delete mem.lib[k];
@@ -27,8 +35,8 @@ function checkSaved() {
     }
   if (n) remember();
 }
-function tidyUp(file) {
-  for (let d = path.dirname(file); d.length > LIB.length && d.startsWith(LIB); d = path.dirname(d))
+function tidyUp(file, root) {
+  for (let d = path.dirname(file); d.length > root.length && d.startsWith(root); d = path.dirname(d))
     try {
       fs.rmdirSync(d);
     } catch {
@@ -45,8 +53,20 @@ function unsave(h, i) {
       if (x.code !== 'ENOENT') throw Error('That movie is open in another program. Close it there first.');
     }
   delete mem.lib[`${h}-${i}`];
-  tidyUp(savedAt(e, true));
+  tidyUp(savedAt(e, true), rootOf(e));
   remember();
+}
+// A name in the movies folder that nothing else has yet.
+function freshPath(wanted) {
+  const parts = wanted.split('/'),
+    last = parts.pop(),
+    ext = path.extname(last),
+    stem = last.slice(0, last.length - ext.length),
+    used = new Set(Object.values(mem.lib).map(e => (rootOf(e) === LIB ? e.path.toLowerCase() : '')));
+  for (let n = 1; ; n++) {
+    const p = [...parts, stem + (n > 1 ? ` (${n})` : '') + ext].join('/');
+    if (!used.has(p.toLowerCase()) && !fs.existsSync(path.join(LIB, ...p.split('/')))) return p;
+  }
 }
 const jobs = [];
 let saving = false,
@@ -66,17 +86,10 @@ function queueSave(me, i) {
   )
     return;
   if (!mem.lib[k]) {
-    const parts = String(f.path).split(/[\\/]/).filter(Boolean).map(safeName),
-      used = new Set(Object.values(mem.lib).map(e => e.path.toLowerCase())),
-      last = parts.pop(),
-      ext = path.extname(last),
-      stem = last.slice(0, last.length - ext.length);
-    let p,
-      n = 1;
-    do p = [...parts, stem + (n > 1 ? ` (${n})` : '') + ext].join('/');
-    while (n++ && (used.has(p.toLowerCase()) || fs.existsSync(path.join(LIB, ...p.split('/')))));
+    const wanted = String(f.path).split(/[\\/]/).filter(Boolean).map(safeName).join('/');
     mem.lib[k] = {
-      path: p,
+      path: freshPath(wanted),
+      ...(PHONE && { root: LIB }),
       size: f.length,
       done: false,
       uri: me.uri,
@@ -89,6 +102,45 @@ function queueSave(me, i) {
     remember();
   }
   jobs.push({ k, me, start: f.offset, size: f.length, piece: t.pieceLength, total: t.length, store: t.store.store });
+}
+// Phone: keep finished movies in another folder from now on, and move the ones already there. All of them move, or none.
+const STORAGE = process.env.MOVIEDATE_STORAGE || '/storage/emulated/0';
+async function choosePlace(dir) {
+  dir = path.resolve(dir || PLACE);
+  if (!PHONE || !PLACE) throw Error('The folder can’t be changed on this device.');
+  if (dir !== PLACE && !dir.startsWith(STORAGE + '/')) throw Error('Choose a folder in the phone’s own storage.');
+  if (!canWrite(dir)) throw Error('Android doesn’t let Movie Date save in that folder. Choose another one.');
+  while (saving) await new Promise(ok => setTimeout(ok, 200)); // a movie is being saved: let it finish
+  const was = LIB,
+    moved = [];
+  LIB = dir;
+  try {
+    for (const e of Object.values(mem.lib)) {
+      if (rootOf(e) === dir) continue;
+      const old = { path: e.path, root: rootOf(e) },
+        from = savedAt(e),
+        next = { path: freshPath(e.path), root: dir };
+      if (fs.existsSync(from)) {
+        const to = savedAt({ ...e, ...next });
+        folder(path.dirname(to));
+        fs.renameSync(from, to);
+        moved.push({ e, old, from, to });
+      } else if (!isFolder(old.root)) continue; // that folder can't be reached now: leave it as it is
+      Object.assign(e, next);
+    }
+  } catch (x) {
+    for (const { e, old, from, to } of moved.reverse()) {
+      fs.renameSync(to, from);
+      tidyUp(to, dir);
+      Object.assign(e, old);
+    }
+    LIB = was;
+    console.log('Couldn’t move the movies:', x.message);
+    throw Error('A movie couldn’t be moved, so everything stays where it was.');
+  }
+  for (const { old, from } of moved) tidyUp(from, old.root);
+  mem.place = dir === PLACE ? '' : dir;
+  remember();
 }
 async function saveFile({ k, start, size, piece, total, store }) {
   const e = mem.lib[k],
@@ -155,7 +207,7 @@ async function keepSaved() {
       if (me.t && me.t.ready && !me.t.destroyed) {
         for (const i of savedOf(me.hash)) {
           const e = saved(me.hash, i);
-          if (e && e.done && fs.existsSync(LIB) && !fs.existsSync(savedAt(e))) {
+          if (e && e.done && isFolder(rootOf(e)) && !fs.existsSync(savedAt(e))) {
             delete mem.lib[`${me.hash}-${i}`];
             me.skip = i;
             remember();

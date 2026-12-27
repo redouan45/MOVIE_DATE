@@ -5,6 +5,13 @@ let cur = null,
   tick = 0,
   trouble = ''; // cur: the one being watched
 const limit = me => (me && set.cache && !me.plan.has(me.sel) && !saved(me.hash, me.sel) ? set.cache * MB : 0); // no limit on something downloaded for later
+// How many pieces ahead to load: as many as the cache holds, about 5 minutes with the data saver, or 0 for the whole movie.
+const reach = me => {
+  const most = [];
+  if (limit(me)) most.push(pieces(me, 0.7));
+  if (lean()) most.push(Math.max(3, Math.ceil((me.rate ? me.rate * 300 : 40 * MB) / me.t.pieceLength)));
+  return most.length ? Math.min(...most) : 0;
+};
 const pieces = (me, share) => Math.max(3, Math.floor((set.cache * MB * share) / me.t.pieceLength));
 // Writes a link's id the same way every time, so both devices agree on it.
 function norm(magnet) {
@@ -146,12 +153,14 @@ function add(magnet) {
   return me.meta;
 }
 function shut(me) {
-  // closes a torrent and deletes what it stored
+  // closes a torrent and deletes what isn't needed again
   tors.delete(me.hash);
   if (cur === me) cur = null;
   if (me.t && !me.t.destroyed) {
     if (LIB && me.t.ready && set.save && me.skip !== me.sel && me.sel !== undefined) queueSave(me, me.sel); // it had just finished
-    const mine = savedOf(me.hash);
+    const mine = savedOf(me.hash),
+      again = started(me.hash);
+    if (again) mine.push(again.i); // you haven't finished it: keep what's here of that one
     if (mine.length && me.t.ready)
       for (const p of me.have.keys()) if (!mine.some(i => within(me, i, p))) me.t.store.store.del(p);
     const p = new Promise(ok => me.t.destroy({ destroyStore: !mine.length }, ok)).then(() => {
@@ -162,12 +171,8 @@ function shut(me) {
 }
 function use(me) {
   // the one being watched; anything else that isn't downloaded for later is closed
-  if (cur !== me) {
-    cur = me;
-    if (mem.last !== me.hash) {
-      mem.last = me.hash;
-      remember();
-    }
-  }
+  cur = me;
   for (const o of [...tors.values()]) if (o !== me && !o.plan.size) shut(o);
 }
+setInterval(() => makeRoom(LOW), 60e3);
+setInterval(() => wipe(tors.keys()), 3600e3);
