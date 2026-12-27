@@ -99,6 +99,11 @@ progress.full::-webkit-progress-value{background:var(--ok)}progress.full::-moz-p
 /* the movie */
 #stage{position:relative;background:#000;overflow:hidden}
 #stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#stage[data-crop=fill] video{object-fit:cover}
+#stage[data-crop=stretch] video{object-fit:fill}
+#stage[data-crop=r169] video,#stage[data-crop=r43] video{inset:0;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:cover}
+#stage[data-crop=r169] video{aspect-ratio:16/9}
+#stage[data-crop=r43] video{aspect-ratio:4/3}
 #sub{position:absolute;left:4%;right:4%;bottom:104px;text-align:center;pointer-events:none;font-size:calc(clamp(17px,2.6vw,36px)*var(--sub,1));line-height:1.3;font-weight:600;text-shadow:0 0 4px #000,0 2px 4px #000,0 0 10px #000;white-space:pre-line}
 #wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;text-align:center;background:radial-gradient(ellipse at 50% 20%,#5b1b28,#1b0a10 80%)}
 #wait h2{font-size:clamp(24px,4.6vw,36px);overflow-wrap:anywhere;max-width:22ch}#wait p{margin:0;max-width:46ch;color:var(--light)}
@@ -279,6 +284,7 @@ aside.drop{outline:3px dashed var(--hot);outline-offset:-6px}
         <input type="range" id="vol" min="0" max="1" step="0.05" value="1" aria-label="Volume">
         <button id="cc" aria-label="Subtitles and audio" title="Subtitles and audio"><svg class="line" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M7 11h4M14 11h3M7 15h7"/></svg></button>
         <button id="epbar" aria-label="Episodes" title="Episodes" hidden><svg viewBox="0 0 24 24"><path d="M3 5h12v2H3zM3 11h12v2H3zM3 17h8v2H3zM16 12.500v8l6-4z"/></svg></button>
+        <button id="crop" aria-label="Screen fit" title="Screen fit"><svg class="line" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 10l-2 2 2 2M16 10l2 2-2 2"/></svg></button>
         <button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
       </div>
     </div>
@@ -1226,6 +1232,14 @@ const VOL = 'M4 9v6h4l5 5V4L8 9z', on = VOL + 'M15 8.5a4 4 0 0 1 0 7zM15 3.5v2a7
 function vol() { const m = $('mute').dataset.m === '1'; v.volume = +$('vol').value; v.muted = m; $('micon').setAttribute('d', m ? off : on); $('mute').setAttribute('aria-label', m ? 'Unmute' : 'Mute') }
 $('mute').onclick = () => { $('mute').dataset.m = $('mute').dataset.m === '1' ? '' : '1'; vol() };
 $('vol').oninput = () => { $('mute').dataset.m = ''; vol(); savePref('vol', +$('vol').value) }; vol();
+// Screen fit: Fit keeps the whole picture (black bars), Fill zooms to fill the screen, Stretch distorts, 16:9 and 4:3 force a shape.
+const CROPS = [['fit', 'Fit', 'whole picture'], ['fill', 'Fill', 'fills the screen'], ['stretch', 'Stretch', 'fills, distorted'], ['r169', '16:9', ''], ['r43', '4:3', '']];
+function setCrop(mode, silent) {
+  const m = CROPS.find(c => c[0] === mode) || CROPS[0]; stage.dataset.crop = m[0]; remind('crop', m[0]);
+  $('crop').setAttribute('aria-label', 'Screen fit: ' + m[1]); $('crop').title = 'Screen fit: ' + m[1];
+  if (!silent) toast(`Screen: ${m[1]}${m[2] ? ' (' + m[2] + ')' : ''}`);
+}
+$('crop').onclick = () => { const i = CROPS.findIndex(c => c[0] === (stage.dataset.crop || 'fit')); setCrop(CROPS[(i + 1) % CROPS.length][0]) };
 $('full').onclick = () => {
   if (document.fullscreenElement) return document.exitFullscreen();
   if (stage.requestFullscreen) stage.requestFullscreen().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
@@ -1270,7 +1284,7 @@ let pending = null;
 window.openMagnet = u => { if (/^magnet:\?/.test(u)) room ? look(u) : pending = u };
 function begin() {
   myName = mem.us.name; room = mem.us.room; them.name = mem.us.partner || 'Your partner'; them.known = !!mem.us.partner; store.set('moviedate:name', myName);
-  $('pair').hidden = true; $('app').hidden = false; size1(); status('Connecting…'); setView('home'); enter(); if (pending) { look(pending); pending = null }
+  $('pair').hidden = true; $('app').hidden = false; size1(); setCrop(mem.us?.crop || 'fit', true); status('Connecting…'); setView('home'); enter(); if (pending) { look(pending); pending = null }
 }
 $('enter').onsubmit = e => {
   e.preventDefault(); if ($('step1').hidden) return begin();

@@ -2,6 +2,9 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.7 (27 December 2026), Windows, Mac and Android
+- Screen fit button in the player: Fit, Fill, Stretch, 16:9 and 4:3, to get rid of black bars
+
 ## 2.6 (26 December 2026), Windows, Mac and Android
 - Shared "Watch later" list: paste magnets you both see and pick from next time
 - "History" of what you watched together, with a heart and a one-word note each
