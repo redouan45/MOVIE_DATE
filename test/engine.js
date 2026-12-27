@@ -18,6 +18,7 @@ const sha = f => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('he
     for (let i = 0; i < 90; i++) { if (t.numPeers) break; await nap(1000) } ok('a clicked magnet link opened in the page', t.numPeers > 0);
   }
   await j('plan', { uri, i: 0, on: true }); let x = []; for (let i = 0; i < 60 && !x.length; i++) { await nap(1000); x = (await j('ready')).saved }
+  if (!x.length) console.log('details:', JSON.stringify(await j('ready')), JSON.stringify(await j('stat')), 'people connected to the test film:', t.numPeers, 'sent:', t.uploaded);
   ok('downloaded and saved', x.length === 1); const f = path.join(lib, ...(x[0] || { path: 'none' }).path.split('/')); ok('the file is identical', fs.existsSync(f) && sha(f) === sha(film));
   c.destroy(); const info = await j('probe/' + k); ok('reads the film', Math.round(info.dur) === 30 && info.video === 'h264');
   for (const conv of [0, 1]) { const b = Buffer.from(await (await fetch(`${API}mse/${k}?ss=5&a=0&x=${conv}`)).arrayBuffer()); ok(conv ? 'plays while converting' : 'plays', b.length > 1e5 && b.toString('latin1', 4, 8) === 'ftyp') }
