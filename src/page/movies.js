@@ -212,7 +212,7 @@ function drawSheet() {
       }),
       make('button', {
         className: 'quiet',
-        textContent: onWatch(p.hash) ? 'In Watch later ✓' : 'Watch later',
+        textContent: onWatch(p.hash) ? 'Saved for later ✓' : 'Save for later',
         onclick: () => {
           onWatch(p.hash) ? watchDrop(p.hash) : watchAdd(p);
           drawSheet();
@@ -238,7 +238,7 @@ function drawSheet() {
       : []),
     make('button', {
       className: 'quiet',
-      textContent: onWatch(p.hash) ? 'In Watch later ✓' : 'Add to Watch later',
+      textContent: onWatch(p.hash) ? 'Saved for later ✓' : 'Save for later',
       onclick: () => {
         onWatch(p.hash) ? watchDrop(p.hash) : watchAdd(p);
         drawSheet();

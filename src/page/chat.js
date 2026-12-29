@@ -46,7 +46,8 @@ function toast(x) {
 function fly(x, big, who) {
   const s = document.createElement('span');
   s.className = 'fly' + (big ? ' big' : '');
-  s.textContent = x;
+  if (x === 'cat') s.append(make('i', { className: 'cat' }));
+  else s.textContent = x;
   s.style.left = 8 + Math.random() * (big ? 60 : 78) + '%';
   if (who) {
     const n = document.createElement('small');
@@ -117,7 +118,8 @@ const react = (x, big) => {
   send({ t: 'emo', x, big });
 };
 $('emo').innerHTML = EMO.map(
-  ([x, l], i) => `<button type="button" title="${l} (${i + 1}). Hold for a big one." aria-label="${l}">${x}</button>`,
+  ([x, l], i) =>
+    `<button type="button" title="${l} (${i + 1}). Hold for a big one." aria-label="${l}" data-x="${x}">${x === 'cat' ? '<i class="cat"></i>' : x}</button>`,
 ).join('');
 // Tap for a small reaction, hold for a big one.
 let held0 = 0,
@@ -132,7 +134,7 @@ $('emo').onpointerdown = e => {
     if (heldBtn === b) {
       heldBtn = null;
       b.dataset.big = 1;
-      react(b.textContent, true);
+      react(b.dataset.x, true);
     }
   }, 450);
 };
@@ -148,6 +150,6 @@ $('emo').onclick = e => {
   const b = btn(e);
   if (!b) return;
   if (b.dataset.big) return void delete b.dataset.big;
-  react(b.textContent, false);
+  react(b.dataset.x, false);
   if (e.detail) b.blur();
 };

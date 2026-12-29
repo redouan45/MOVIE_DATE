@@ -74,6 +74,20 @@ async function apart(a, b) {
   await a.press('#msg', 'Enter');
   ok('chat arrives', await until(async () => /Hello there/.test(await text(b, 'log')), 5));
 
+  // Two cats from here (a tap, then a hold), one from there with its key.
+  const cats = page =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.fly:has(.cat)')].map(f => f.className + ':' + f.textContent).join(),
+    );
+  const cat = a.locator('#emo [data-x="cat"]');
+  await cat.click();
+  await cat.click({ delay: 600 });
+  ok('the cat arrives, small and big', await until(async () => (await cats(b)) === 'fly:Ann,fly big:Ann', 2));
+  await until(async () => !(await cats(a)) && !(await cats(b)), 6);
+  await b.evaluate(() => document.activeElement.blur());
+  await b.keyboard.press('9');
+  ok('and by its key', await until(async () => (await cats(a)) === 'fly:Ben', 2));
+
   // One side's film stops arriving: both wait, then both carry on.
   await a.evaluate(() => document.getElementById('play').click());
   await until(async () => !(await film(b)).paused, 5);
@@ -102,7 +116,7 @@ async function apart(a, b) {
   );
   b = await visit(two);
   ok('coming back reconnects by itself', await until(async () => (await connected(a)) && (await connected(b)), 60));
-  ok('and remembers the film', await until(async () => /Test Film/.test(await text(b, 'recent')), 10));
+  ok('and remembers the film', await until(async () => /Test Film/.test(await text(b, 'nowbox')), 10));
 
   ok('no errors on the pages', !errors.length, errors.join(' | '));
   await browser.close();

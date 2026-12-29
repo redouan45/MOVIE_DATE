@@ -54,3 +54,31 @@ const label = f =>
   f.e === null
     ? f.title
     : `${f.s === null ? 'Episode ' : `S${f.s} E`}${f.e}${f.e2 ? '–' + f.e2 : ''}${f.title ? ': ' + f.title : ''}`;
+
+/* ---------- movie or series ---------- */
+const linkName = uri => {
+  try {
+    return new URL(uri).searchParams.get('dn') || '';
+  } catch {
+    return '';
+  }
+};
+// Stricter than parse(): "12 Angry Men" isn't episode 12.
+const EPISODE =
+  /(^|[^a-z0-9])s\d{1,2}[ ._-]*e\d{1,3}|(^|\D)\d{1,2}x\d{2,3}(?!\d)|(^|[^a-z])(episode|ep)[ ._-]*\d{1,3}(?!\d)|^\[[^\]]*\].*? - \d{1,3}(?!\d)/i;
+const SEASON = /(^|[^a-z0-9])(s\d{1,2}|(season|saison)[ ._-]*\d{1,2})(?![a-z0-9])/i;
+const isSeries = x =>
+  x.tv ??
+  (/^S\d+ E/.test(x.ep) ||
+    (/^Episode \d/.test(x.ep) && !/\b(19|20)\d\d\b/.test(x.ep)) || // numbered films usually have their year
+    EPISODE.test(x.name || '') ||
+    EPISODE.test(linkName(x.uri)) ||
+    SEASON.test(linkName(x.uri)));
+const packIsSeries = p =>
+  p.vids.some(f => isSeries({ ep: p.vids.length > 1 ? label(f) : '', name: f.name, uri: p.uri }));
+// "S1 E4" for an episode that came on its own.
+function epName(x) {
+  if (x.ep) return x.ep;
+  const name = [x.name, linkName(x.uri)].find(n => EPISODE.test(n || ''));
+  return name ? label(parse({ name: /\.\w{2,4}$/.test(name) ? name : name + '.mkv', path: name })) : '';
+}

@@ -8,6 +8,7 @@ const http = require('http'),
 const WebTorrent = require('webtorrent'),
   { Server } = require('bittorrent-tracker');
 
+process.setMaxListeners(0);
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const ok = (name, good, more = '') => {
@@ -97,6 +98,7 @@ class Engine {
     };
     const env = { ...process.env, ...own, ...places, ...this.env };
     this.process = spawn(process.execPath, [path.join(__dirname, '../dist/helper.cjs')], { env });
+    process.on('exit', () => this.process.kill()); // also when a test fails halfway
     for (const out of ['stdout', 'stderr'])
       this.process[out].on('data', d => {
         this.log += d;

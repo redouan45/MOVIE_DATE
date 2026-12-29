@@ -63,12 +63,11 @@
       <div id="inv" hidden><p></p><button></button></div>
       <form id="mform"><label for="magnet">Add a movie or show</label><div><input type="text" id="magnet" placeholder="Paste a magnet link" autocomplete="off" spellcheck="false"><button class="main">Open</button></div></form>
       <div class="items" id="nowbox"></div>
-      <nav id="tabs" role="tablist" hidden></nav>
-      <section class="panel" id="p-recent"><div class="items" id="recent"></div></section>
-      <section class="panel" id="p-later" hidden><div class="items" id="later"></div></section>
-      <section class="panel" id="p-hist" hidden><div class="items" id="hist"></div></section>
-      <section class="panel" id="p-saved" hidden><div class="items" id="saved"></div></section>
-      <p id="empty">Paste a magnet link to watch now, or add it to Watch later so it’s ready for tonight. What you watch together shows up here.</p>
+      <nav id="tabs" role="tablist"></nav>
+      <section class="panel" id="p-movies" role="tabpanel"><div class="items" id="movies"></div></section>
+      <section class="panel" id="p-series" role="tabpanel" hidden><div class="items" id="series"></div></section>
+      <section class="panel" id="p-hist" role="tabpanel" hidden><div class="items" id="hist"></div></section>
+      <p id="empty"></p>
     </div>
   </section>
 

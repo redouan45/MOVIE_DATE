@@ -105,7 +105,7 @@ addEventListener('keydown', e => {
     /INPUT|BUTTON|SELECT/.test(e.target.tagName)
   )
     return;
-  if (/^[1-8]$/.test(e.key)) {
+  if (/^[1-9]$/.test(e.key)) {
     react(EMO[e.key - 1][0], e.shiftKey);
     return;
   }

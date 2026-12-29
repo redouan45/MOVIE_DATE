@@ -38,7 +38,7 @@ function pretendPhone() {
   await page.getByText('Download for later').click();
   ok(
     'downloads for later wait for Wi-Fi',
-    await until(async () => /waits for Wi-Fi/.test(await page.innerText('#later')), 8),
+    await until(async () => /waits for Wi-Fi/.test(await page.innerText('#movies')), 8),
   );
   await page.evaluate(() => {
     window.test.mobile = false;

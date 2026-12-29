@@ -171,6 +171,7 @@ const EMO = [
   ['🔥', 'Fire'],
   ['😘', 'Kiss'],
   ['🍿', 'Popcorn'],
+  ['cat', 'Dancing cat'], // drawn from cat.png
 ];
 const num = x => (Number.isFinite(x) ? x : 0),
   str = (x, n) => String(x ?? '').slice(0, n);

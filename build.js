@@ -59,7 +59,10 @@ const parts = {
   FONTS:
     font('Limelight', '@fontsource/limelight/files/limelight-latin-400-normal.woff2') +
     font('Figtree', '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2', 'font-weight:300 900;'),
-  STYLE: read('src/page/style.css'),
+  STYLE: read('src/page/style.css').replace(
+    'cat.png',
+    'data:image/png;base64,' + fs.readFileSync(at('src/page/cat.png')).toString('base64'),
+  ),
   PEERJS:
     '/* PeerJS 1.5.5, MIT licence, peerjs.com */\n' +
     read('node_modules/peerjs/dist/peerjs.min.js').replace(/\n?\/\/# sourceMappingURL.*/, ''),

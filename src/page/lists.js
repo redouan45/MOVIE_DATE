@@ -37,18 +37,18 @@ function planAdd(p, f) {
   keep('plan');
   send({ t: 'plan', list: [x] });
   dl(x, true);
-  homeTab = 'later';
+  homeTab = isSeries({ ...x, name: f.name }) ? 'series' : 'movies';
   toast(conn?.open ? `Added for both of you` : `${them.name} will see it next time`);
 }
-function planDrop(k) {
+function planDrop(k, fileToo) {
   const x = mem.plan.find(y => y.k === k),
     y = { ...x, k, gone: true, at: Date.now() };
   mem.plan = [...mem.plan.filter(z => z.k !== k), y].slice(-80);
   keep('plan');
   if (x) send({ t: 'plan', list: [y] });
   const m = /^(\w+)-(\d+)$/.exec(k);
-  dl({ k, uri: x?.uri || `magnet:?xt=urn:btih:${m[1]}`, i: +m[2] }, false, true);
-  if (shelf.some(y => y.k === k)) toast('Off the list. The movie is still saved on this device.');
+  dl({ k, uri: x?.uri || `magnet:?xt=urn:btih:${m[1]}`, i: +m[2] }, false, !fileToo);
+  if (!fileToo && shelf.some(y => y.k === k)) toast('Off the list. The movie is still saved on this device.');
 }
 function planGot(list) {
   let fresh = null;
@@ -84,25 +84,35 @@ function planGot(list) {
   }
   keep('plan');
   if (fresh) {
-    homeTab = 'later';
-    toast(`${them.name} added ${fresh.title} for later`);
+    homeTab = isSeries(fresh) ? 'series' : 'movies';
+    toast(`${them.name} added ${fresh.title}`);
   }
   drawHome();
 }
 
-/* ---------- watch later (a shared list of magnets) and what you've watched together ---------- */
+/* ---------- saved for later (a shared list of magnets) and what you've watched together ---------- */
 const mySeat = () => (mem.us?.seat ? 1 : 0);
 const liveWatch = () => mem.watch.filter(x => !x.gone);
+const watchIsSeries = x => x.tv ?? (!x.single || isSeries(x)); // version 2.9 didn’t say
 const onWatch = h => mem.watch.some(x => !x.gone && x.k === h);
 function watchAdd(p) {
   const single = p.vids.length === 1,
     k = p.hash,
-    x = { k, uri: p.uri, title: p.title, single, i: single ? p.vids[0].i : -1, by: me, at: Date.now() };
+    x = {
+      k,
+      uri: p.uri,
+      title: p.title,
+      single,
+      i: single ? p.vids[0].i : -1,
+      tv: packIsSeries(p),
+      by: me,
+      at: Date.now(),
+    };
   mem.watch = [x, ...mem.watch.filter(y => y.k !== k)].slice(0, 80);
   keep('watch');
   send({ t: 'watch', list: [x] });
-  homeTab = 'later';
-  toast(conn?.open ? 'Added to Watch later for both of you' : `${them.name} will see it next time`);
+  homeTab = x.tv ? 'series' : 'movies';
+  toast(conn?.open ? 'Saved for both of you' : `${them.name} will see it next time`);
   drawHome();
 }
 function watchDrop(k) {
@@ -130,6 +140,7 @@ function watchGot(list) {
       title: str(x.title, 120) || 'Movie',
       single: !!x.single,
       i: Number.isInteger(x.i) ? x.i : -1,
+      tv: typeof x.tv === 'boolean' ? x.tv : undefined,
       by: str(x.by, 10),
       at: Math.min(num(x.at), Date.now() + 6e4),
       gone: !!x.gone,
@@ -141,8 +152,8 @@ function watchGot(list) {
   }
   keep('watch');
   if (fresh) {
-    homeTab = 'later';
-    toast(`${them.name} added ${fresh.title} to Watch later`);
+    homeTab = watchIsSeries(fresh) ? 'series' : 'movies';
+    toast(`${them.name} saved ${fresh.title} for later`);
   }
   if (view === 'home') drawHome();
 }

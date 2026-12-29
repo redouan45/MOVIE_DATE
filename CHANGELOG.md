@@ -2,6 +2,12 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.10 (30 December 2026), Windows, Mac and Android
+- Tidier home screen: Movies, Series and History, with the last thing you didn't finish on top. Each movie or show appears once, with one line saying how it stands
+- Episodes of a show are together, even when they came from different links
+- The x asks first, and says whether it's for both of you and whether the file goes too
+- New reaction: a dancing cat. You both need this version to see it
+
 ## 2.9 (27 December 2026), Windows, Mac and Android
 - Unfinished movies stay for 7 days, so you can carry on without downloading them again. The oldest go first if space runs low
 - Data saver: loads about 5 minutes ahead, shares back very little, and makes downloads for later wait. On by itself when a phone is on mobile data
