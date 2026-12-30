@@ -202,6 +202,7 @@ function watchData() {
     return;
   }
   watchData();
+  loadStickers();
   try {
     took(await (await fetch('ready')).json());
   } catch {}

@@ -108,6 +108,7 @@ function wire(c, cid, d) {
         send({ t: 'plan', list: mem.plan });
         send({ t: 'watch', list: liveWatch() });
         send({ t: 'seen', list: mem.history.map(outHist) });
+        send({ t: 'stk', list: mem.stickers });
         sent = '';
         if (ownSubs) sendSubs();
       }
@@ -190,6 +191,7 @@ function receive(m) {
       name: str(m.name, 24) || 'Your partner',
       known: true,
       files: !!m.files,
+      stickers: !!m.stickers,
       file: f,
       label: str(m.label, 160),
       magnet:
@@ -207,7 +209,10 @@ function receive(m) {
       if (!(turn.by === me && same())) say(`${them.name} opened ${them.label || f.name}`, 'sys');
     }
     $('clip').hidden = !(helper && them.files);
-    if (m.hello) resumeFiles();
+    if (m.hello) {
+      resumeFiles();
+      fetchStickers(true);
+    }
     follow();
     showMode();
     drawHome();
@@ -257,6 +262,10 @@ function receive(m) {
     drawHome();
   } else if (/^f(ile|get|ack|stop)$/.test(m.t) && helper) fileMessage(m);
   else if (m.t === 'emo' && EMO.some(e => e[0] === m.x)) fly(m.x, !!m.big, them.name);
+  else if (m.t === 'emo' && isId(m.x) && helper) stickerSent(m.x, !!m.big);
+  else if (m.t === 'stk' && Array.isArray(m.list) && helper) stickersGot(m.list);
+  else if (m.t === 'sget' && helper) givePiece(m);
+  else if (m.t === 'sbit' && helper) gotPiece(m);
   else if (m.t === 'subs' && sub.kind !== 'in' && !ownSubs) {
     cues = parseSubs(str(m.x, 2e6));
     sub = { kind: 'them', id: 0 };
@@ -278,6 +287,7 @@ const sendInfo = hello =>
     name: myName,
     label: pack && chosen >= 0 ? titled() : '',
     files: !!helper,
+    stickers: !!helper,
     magnet: pack ? { uri: pack.uri, i: chosen, n: turn.n, by: turn.by } : null,
     file: file && ready ? { name: file.name, dur: v.duration } : null,
   });

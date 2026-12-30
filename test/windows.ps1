@@ -8,7 +8,7 @@ New-Item HKCU:\Software\Classes\magnet\shell\open\command -Force | Out-Null; Set
 Start-Process $S "/S /STARTUP /MAGNET /D=$D" -Wait
 ok 'installed without admin questions' (Test-Path $E); ok 'start menu' (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Movie Date.lnk"); ok 'desktop' (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Movie Date.lnk")
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; ok 'start with Windows' ((Get-ItemProperty $run).'Movie Date' -eq "`"$E`" --quiet")
-$un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Movie Date'; ok 'listed in Windows apps' ((Get-ItemProperty $un).DisplayVersion -eq '2.11')
+$un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Movie Date'; ok 'listed in Windows apps' ((Get-ItemProperty $un).DisplayVersion -eq '2.12')
 $sig = Get-AuthenticodeSignature "$D\app\WebView2Loader.dll"; ok 'web engine loader is signed by Microsoft' ($sig.Status -eq 'Valid' -and $sig.SignerCertificate.Subject -match 'O=Microsoft Corporation')
 node test/window.js $D; if ($LASTEXITCODE) { $script:bad++ }; Get-Process 'Movie Date' -ErrorAction SilentlyContinue | Out-Null
 Start-Process $E; ok 'starts' (up); Start-Sleep 3

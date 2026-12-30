@@ -45,7 +45,19 @@ let set = clean(
 
 // What this device remembers: the two of you, what you watched and where you stopped, and what's downloaded for later.
 const MEM = CONF.replace(/\.json$/, '') + '-memory.json';
-let mem = { us: null, recent: [], marks: {}, plan: [], watch: [], history: [], prefs: {}, dl: {}, lib: {}, place: '' };
+let mem = {
+  us: null,
+  recent: [],
+  marks: {},
+  plan: [],
+  watch: [],
+  history: [],
+  prefs: {},
+  stickers: [],
+  dl: {},
+  lib: {},
+  place: '',
+};
 try {
   mem = { ...mem, ...JSON.parse(fs.readFileSync(MEM, 'utf8')) };
 } catch {}

@@ -109,6 +109,7 @@
     <div id="log" aria-live="polite"></div>
     <p id="typing" hidden></p>
     <div id="talk">
+      <div id="stks" aria-label="Stickers" hidden></div>
       <div class="emo" id="emo"></div>
       <form id="chat"><button type="button" id="clip" aria-label="Send a file" title="Send a file" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.500l-8.500 8.500a5.500 5.500 0 0 1-7.800-7.800l9-9a3.700 3.700 0 0 1 5.200 5.200l-9 9a1.800 1.800 0 0 1-2.600-2.600l8-8"/></svg></button><input type="text" id="msg" maxlength="300" placeholder="Say something" aria-label="Message" autocomplete="off" enterkeyhint="send"><button class="main">Send</button></form>
     </div>
@@ -117,6 +118,17 @@
 <div id="toast" role="status"></div>
 <dialog id="set" aria-labelledby="seth"><form method="dialog"><div class="hd"><h2 id="seth">Settings</h2><button class="main" id="setx">Done</button></div><div id="setl"></div></form></dialog>
 <input type="file" id="ffile" multiple hidden>
+<dialog id="mk" aria-labelledby="mkh"><h2 id="mkh">New sticker</h2>
+  <div id="mkbody" hidden>
+    <div class="looks"><div><canvas></canvas></div><div><canvas></canvas></div></div>
+    <div id="mkpart"><label for="mkat">Start <span id="mkatn"></span></label><input type="range" id="mkat" min="0" step="0.1"><label for="mklen">Length <span id="mklenn"></span></label><input type="range" id="mklen" min="0.5" step="0.1"></div>
+    <div id="mkbg"><label class="opt"><input type="checkbox" id="mkon"> Remove the background</label>
+      <div id="mkcut"><div id="mkway"><button type="button" data-way="colour">Plain colour</button><button type="button" data-way="still">Still background</button></div><label for="mkhow">Strength</label><input type="range" id="mkhow" min="0" max="1" step="0.05"></div></div>
+  </div>
+  <p id="mksay" role="status"></p>
+  <div class="ends"><button type="button" id="mkno">Cancel</button><button type="button" class="main" id="mksave">Save for both of us</button></div>
+</dialog>
+<input type="file" id="stfile" accept="image/*,video/*" hidden>
 <input type="file" id="sfile" accept=".srt,.vtt" hidden>
 <script>/*PEERJS*/</script>
 <script>

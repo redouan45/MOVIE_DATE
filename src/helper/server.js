@@ -126,6 +126,7 @@ const server = http.createServer(async (req, res) => {
       });
       return;
     }
+    if (a === 'stickers') return await stickers(req, res, b, u.searchParams, fromPage);
     if (a === 'raw') return raw(req, res, b);
     if (a === 'mse') return mse(req, res, b, u.searchParams);
     if (a === 'probe') return FF && (localFile(b) || find(b)) ? end(res, 200, await probe(b)) : end(res, 200, null);
@@ -175,8 +176,9 @@ const server = http.createServer(async (req, res) => {
       const x = JSON.parse(await readBody(req, 1e6));
       if (a === 'memory') {
         const gone = x.recent && mem.recent.some(r => !x.recent.some(y => y.hash === r.hash));
-        for (const k of ['us', 'recent', 'marks', 'plan', 'watch', 'history', 'prefs'])
+        for (const k of ['us', 'recent', 'marks', 'plan', 'watch', 'history', 'prefs', 'stickers'])
           if (x[k] !== undefined) mem[k] = x[k];
+        if (x.stickers) dropStickers(x.stickers);
         remember();
         if (gone) wipe(tors.keys()); // taken off the Continue list
         return end(res, 200);

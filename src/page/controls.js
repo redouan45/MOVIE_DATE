@@ -98,7 +98,7 @@ document.addEventListener('click', e => {
 addEventListener('keydown', e => {
   if (
     view !== 'watch' ||
-    $('set').open ||
+    document.querySelector('dialog[open]') ||
     e.ctrlKey ||
     e.metaKey ||
     e.altKey ||

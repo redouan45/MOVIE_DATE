@@ -36,8 +36,10 @@ function typing(on) {
 }
 let tt = 0;
 function toast(x) {
-  // Settings and full screen cover everything else, so the message goes inside them.
-  ($('set').open ? $('set') : document.fullscreenElement === stage ? stage : document.body).append($('toast'));
+  // Dialogs and full screen cover everything else, so the message goes inside them.
+  (document.querySelector('dialog[open]') || (document.fullscreenElement === stage ? stage : document.body)).append(
+    $('toast'),
+  );
   $('toast').textContent = x;
   $('toast').classList.add('on');
   clearTimeout(tt);
@@ -47,6 +49,7 @@ function fly(x, big, who) {
   const s = document.createElement('span');
   s.className = 'fly' + (big ? ' big' : '');
   if (x === 'cat') s.append(make('i', { className: 'cat' }));
+  else if (x.id) s.append(sticker(x));
   else s.textContent = x;
   s.style.left = 8 + Math.random() * (big ? 60 : 78) + '%';
   if (who) {
@@ -115,41 +118,54 @@ $('msg').addEventListener('input', () => {
 });
 const react = (x, big) => {
   fly(x, big);
-  send({ t: 'emo', x, big });
+  send({ t: 'emo', x: x.id || x, big });
 };
 $('emo').innerHTML = EMO.map(
   ([x, l], i) =>
     `<button type="button" title="${l} (${i + 1}). Hold for a big one." aria-label="${l}" data-x="${x}">${x === 'cat' ? '<i class="cat"></i>' : x}</button>`,
 ).join('');
-// Tap for a small reaction, hold for a big one.
-let held0 = 0,
-  heldBtn = null;
-const btn = e => e.target.closest('#emo button');
-$('emo').onpointerdown = e => {
-  const b = btn(e);
-  if (!b) return;
-  heldBtn = b;
-  clearTimeout(held0);
-  held0 = setTimeout(() => {
-    if (heldBtn === b) {
-      heldBtn = null;
-      b.dataset.big = 1;
-      react(b.dataset.x, true);
-    }
-  }, 450);
-};
-$('emo').onpointerup =
-  $('emo').onpointercancel =
-  $('emo').onpointerleave =
-    () => {
-      clearTimeout(held0);
-      heldBtn = null;
+$('emo').append(
+  make('button', {
+    type: 'button',
+    id: 'stkb',
+    title: 'Your stickers',
+    innerHTML:
+      '<svg class="line" viewBox="0 0 24 24"><path d="M20 13V6.500A2.500 2.500 0 0 0 17.500 4h-11A2.500 2.500 0 0 0 4 6.500v11A2.500 2.500 0 0 0 6.500 20H13zM13 20v-4.500a2.500 2.500 0 0 1 2.500-2.500H20M8.500 9.500v.1M14.500 9.500v.1M8 13q1.500 2 3.500 2"/></svg>',
+    onclick: () => showStickers($('stks').hidden),
+  }),
+);
+$('stkb').setAttribute('aria-label', 'Your stickers');
+$('stkb').setAttribute('aria-expanded', false);
+// Tap for a small one, hold for a big one.
+function tapOrHold(box, name, go) {
+  let timer = 0,
+    down = null;
+  const btn = e => e.target.closest(`button[data-${name}]`),
+    up = () => {
+      clearTimeout(timer);
+      down = null;
     };
-$('emo').oncontextmenu = e => e.preventDefault();
-$('emo').onclick = e => {
-  const b = btn(e);
-  if (!b) return;
-  if (b.dataset.big) return void delete b.dataset.big;
-  react(b.dataset.x, false);
-  if (e.detail) b.blur();
-};
+  box.onpointerdown = e => {
+    const b = btn(e);
+    if (!b) return;
+    down = b;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (down !== b) return;
+      down = null;
+      b.dataset.big = 1;
+      go(b.dataset[name], true);
+    }, 450);
+  };
+  box.onpointerup = box.onpointercancel = box.onpointerleave = up;
+  box.oncontextmenu = e => e.preventDefault();
+  box.onclick = e => {
+    const b = btn(e);
+    if (!b) return;
+    if (b.dataset.big) return void delete b.dataset.big;
+    go(b.dataset[name], false);
+    if (e.detail) b.blur();
+  };
+}
+tapOrHold($('emo'), 'x', react);
+tapOrHold($('stks'), 'id', reactSticker);

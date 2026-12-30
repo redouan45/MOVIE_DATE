@@ -30,6 +30,9 @@ jobs:
       - run: npm install --no-save playwright
       - run: test/windows.ps1
         shell: pwsh
+      - run: npm run build && 7z e -y dl/MovieDate-Setup.exe -oex app/ffmpeg.exe && MAKING=msedge FFMPEG="$PWD/ex/ffmpeg.exe" node test/stickers.js
+        shell: bash
+        if: always()
   mac:
     runs-on: macos-15-intel
     steps:
@@ -55,6 +58,8 @@ jobs:
         with: { name: MovieDate-Mac, path: dl }
       - run: npm install --no-save playwright && npx playwright install webkit
       - run: test/mac.sh
+      - run: npm run build && MAKING=safari FFMPEG="/Applications/Movie Date.app/Contents/MacOS/ffmpeg" node test/stickers.js
+        if: always()
   mac-update:
     needs: mac
     strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }

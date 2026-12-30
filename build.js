@@ -16,6 +16,7 @@ const HELPER = [
   'sent-files',
   'stream',
   'video',
+  'stickers',
   'update',
   'server',
 ];
@@ -32,6 +33,8 @@ const PAGE = [
   'player',
   'subtitles',
   'files',
+  'cutout',
+  'stickers',
   'chat',
   'controls',
   'update',

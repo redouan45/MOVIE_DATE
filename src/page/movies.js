@@ -52,10 +52,12 @@ function setView(x) {
 // The phone's back button: closes whatever is on top, then goes home. Answers false when there's nothing left to close.
 window.goBack = () => {
   if ($('set').open) $('set').close();
+  else if ($('mk').open) $('mk').close();
   else if (!$('ccp').hidden || !$('epp').hidden) {
     $('ccp').hidden = $('epp').hidden = true;
     showMode();
-  } else if ($('app').classList.contains('chat')) $('shut').click();
+  } else if (!$('stks').hidden && $('stks').offsetParent) showStickers(false);
+  else if ($('app').classList.contains('chat')) $('shut').click();
   else if (view !== 'home' && !$('app').hidden) $('home').click();
   else return false;
   return true;

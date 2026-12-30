@@ -1,5 +1,5 @@
 /* ---------- what this device remembers (kept by the program, so it survives browser clean-ups) ---------- */
-let mem = { us: null, recent: [], marks: {}, plan: [], watch: [], history: [], prefs: {} },
+let mem = { us: null, recent: [], marks: {}, plan: [], watch: [], history: [], prefs: {}, stickers: [] },
   dirty = new Set(),
   memT = 0;
 function keep(...what) {
