@@ -90,7 +90,7 @@ class Engine {
     return `http://localhost:${this.port}/`;
   }
   async start() {
-    const own = { PORT: this.port, NO_OPEN: '1', MOVIEDATE_TRACKERS: '', MOVIEDATE_FFMPEG: FFMPEG };
+    const own = { PORT: this.port, NO_OPEN: '1', NO_UPDATES: '1', MOVIEDATE_TRACKERS: '', MOVIEDATE_FFMPEG: FFMPEG };
     const places = {
       MOVIEDATE_DIR: this.dir + '/movies',
       MOVIEDATE_CONF: this.dir + '/settings.json',

@@ -15,7 +15,8 @@ YOUR MOVIES
 Finished movies are kept as normal files in your Movies folder, in cashed_movies.
 
 TO UPDATE
-Quit Movie Date from the menu bar, then drag the new one into Applications and choose Replace.
+Movie Date tells you when there's a new version. Press Update, and it replaces itself.
+By hand: quit it from the menu bar, then drag the new one into Applications and choose Replace.
 Your movies, room and history stay.
 
 Needs macOS 10.15 (Catalina) or newer. On Macs with an Apple chip, macOS may ask to install Rosetta. Choose Install.

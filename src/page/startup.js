@@ -105,8 +105,8 @@ window.takeLink = async () => {
     if (x.uri) window.openMagnet(x.uri);
   } catch {}
 };
-// Opened by clicking a magnet link: this tab takes over, unless a movie is playing in the other one.
-const byLink = location.hash === '#link';
+// Opened by clicking a magnet link, or Update in the menu bar: this tab takes over, unless a movie is playing in the other one.
+const byLink = /^#(link|update)$/.test(location.hash);
 if (byLink) {
   history.replaceState(null, '', location.pathname);
   try {

@@ -28,7 +28,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (TRAY && a === 'quit' && fromPage) {
       end(res, 200);
-      return quit();
+      return quit(0);
     }
     if (TRAY && a === 'link' && req.headers['x-movie-date']) {
       if (req.method === 'GET') {
@@ -57,7 +57,15 @@ const server = http.createServer(async (req, res) => {
       front = b || '';
       return end(res, 200, { wait });
     }
-    if (a === 'hello') return end(res, 200, { helper: 'movie-date', ffmpeg: !!FF });
+    if (a === 'hello') return end(res, 200, { helper: 'movie-date', version: VERSION, ffmpeg: !!FF });
+    if (a === 'update' && (!b || fromPage)) {
+      if (b === 'check') {
+        update.error = '';
+        await lookForUpdate().catch(() => (update.error = 'GitHub can’t be reached right now.'));
+      }
+      if (b === 'go') getUpdate();
+      return end(res, 200, update);
+    }
     if (a === 'stat') {
       const me = cur,
         t = me && me.t,
@@ -193,12 +201,10 @@ const server = http.createServer(async (req, res) => {
 });
 server.on('error', e => {
   console.log(e.code === 'EADDRINUSE' ? 'Movie Date by Redouan is already running. Opening it.' : e.message);
-  if (e.code === 'EADDRINUSE') open();
+  if (e.code === 'EADDRINUSE') openPage();
   setTimeout(() => process.exit(), 1500);
 });
-function open() {
-  if (process.env.NO_OPEN) return;
-  const url = `http://localhost:${PORT}/`;
+function open(url) {
   const [c, a] =
     process.platform === 'win32'
       ? ['cmd', ['/c', 'start', '', url]]
@@ -207,14 +213,15 @@ function open() {
     .on('error', () => {})
     .unref();
 }
+const openPage = () => process.env.NO_OPEN || open(`http://localhost:${PORT}/`);
 server.listen(PORT, '127.0.0.1', () => {
   console.log(
     `\n  Movie Date by Redouan is running at http://localhost:${PORT}/\n  Keep this window open while you watch. Close it to stop.\n  Downloads for later carry on while this window is open.\n`,
   );
   if (!FF) console.log('  ffmpeg was not found, so some MKV files may have no sound or not play.\n');
-  open();
+  openPage();
 });
-const bye = () => {
+const bye = code => {
   wipe();
   scrub();
   for (const id of files.keys()) {
@@ -224,13 +231,11 @@ const bye = () => {
         fs.unlinkSync(f.path + PART);
       } catch {}
   }
-  process.exit();
+  process.exit(code);
 };
-const quit = () => {
-  client.destroy(bye);
-  setTimeout(bye, 2000);
+const quit = code => {
+  client.destroy(() => bye(code));
+  setTimeout(bye, 2000, code);
 };
-process.on('SIGINT', quit);
-process.on('SIGTERM', quit);
-process.on('SIGHUP', quit);
+for (const x of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(x, () => quit(0));
 process.on('uncaughtException', e => console.log('Problem:', e.message));

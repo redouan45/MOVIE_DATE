@@ -265,7 +265,23 @@ function drawSettings() {
       }),
     ),
   ];
-  $('setl').replaceChildren(...(room ? us : []), make('h3', { textContent: 'Playback on this device' }), pre, ...rows);
+  const about = [
+    make('h3', { textContent: 'This app' }),
+    make(
+      'div',
+      { className: 'us' },
+      make('span', { textContent: `Movie Date ${upd.version || ''}` }),
+      make('small', { textContent: 'It looks for new versions once a day.' }),
+      make('button', { type: 'button', textContent: 'Check now', onclick: checkUpdate }),
+    ),
+  ];
+  $('setl').replaceChildren(
+    ...(room ? us : []),
+    make('h3', { textContent: 'Playback on this device' }),
+    pre,
+    ...rows,
+    ...about,
+  );
   $('setl').scrollTop = top;
 }
 // ---- phone: the folder for finished movies

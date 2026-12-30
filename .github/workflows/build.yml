@@ -55,3 +55,13 @@ jobs:
         with: { name: MovieDate-Mac, path: dl }
       - run: npm install --no-save playwright && npx playwright install webkit
       - run: test/mac.sh
+  mac-update:
+    needs: mac
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: MovieDate-Mac, path: dl }
+      - run: test/mac-update.sh

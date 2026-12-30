@@ -478,6 +478,22 @@ progress.full::-moz-progress-bar {
   gap: 10px 16px;
   align-items: center;
 }
+#upd {
+  background: var(--seat);
+  border-radius: 12px;
+  padding: 10px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+#upd[hidden] {
+  display: none;
+}
+#upd p {
+  flex: 1 1 180px;
+  margin: 0;
+}
 #inv p {
   flex: 1 1 200px;
   margin: 0;

@@ -140,6 +140,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean metered() { return MainActivity.metered(MainActivity.this); }
         /** True while something is downloading for later, so it can carry on when you switch apps. */
         @JavascriptInterface public void busy(boolean on) { busy = on; }
+        /** Opens a new version's download in the phone's browser. */
+        @JavascriptInterface public void openLink(final String url) { if (!url.startsWith("https://github.com/redouan45/MOVIE_DATE/")) return; ui.post(new Runnable() { public void run() {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))); } catch (ActivityNotFoundException e) { Toast.makeText(MainActivity.this, "No browser was found.", Toast.LENGTH_LONG).show(); }
+        } }); }
         @JavascriptInterface public void downloads() { ui.post(new Runnable() { public void run() {
             try { startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)); } catch (ActivityNotFoundException e) { Toast.makeText(MainActivity.this, "Open your Files app, then Downloads.", Toast.LENGTH_LONG).show(); }
         } }); }

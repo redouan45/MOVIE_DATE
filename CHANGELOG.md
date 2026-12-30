@@ -2,6 +2,10 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.11 (30 December 2026), Windows, Mac and Android
+- Mac: updates itself. When there's a new version, press Update on the home screen or in the menu bar
+- Windows and Android: say when there's a new version, with a button to download it
+
 ## 2.10 (30 December 2026), Windows, Mac and Android
 - Tidier home screen: Movies, Series and History, with the last thing you didn't finish on top. Each movie or show appears once, with one line saying how it stands
 - Episodes of a show are together, even when they came from different links

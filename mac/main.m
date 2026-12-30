@@ -1,9 +1,11 @@
 // Movie Date for Mac: runs the program hidden, and sits in the menu bar.
 #import <Cocoa/Cocoa.h>
+#include <spawn.h>
+extern char **environ;
 static NSString *const URL_ = @"http://localhost:8798/", *const API = @"http://127.0.0.1:8798/", *const AGENT = @"com.redouan.moviedate";
 
 @interface App : NSObject <NSApplicationDelegate, NSMenuDelegate>
-@property NSStatusItem *item; @property NSTask *task; @property NSMenuItem *login;
+@property NSStatusItem *item; @property NSTask *task; @property NSMenuItem *login, *update;
 @property BOOL ready, wanted, quitting; @property int fails; @property NSDate *lastFail; @property NSString *link; @property NSTimer *poll;
 @end
 
@@ -40,7 +42,22 @@ static NSString *const URL_ = @"http://localhost:8798/", *const API = @"http://1
   [@{@"Label": AGENT, @"ProgramArguments": @[NSBundle.mainBundle.executablePath, @"--quiet"], @"RunAtLoad": @YES, @"ProcessType": @"Interactive"} writeToFile:self.agentFile atomically:YES];
 }
 - (void)toggleLogin { self.atLogin = !self.atLogin; }
-- (void)menuNeedsUpdate:(NSMenu *)m { self.login.state = self.atLogin ? NSControlStateValueOn : NSControlStateValueOff; }
+// ---- new versions: the page shows how it goes, and update.sh swaps the two apps after this one has closed
+- (void)updatePage { [self show:[URL_ stringByAppendingString:@"#update"]]; }
+- (void)swap {
+  NSString *from = [NSBundle.mainBundle pathForResource:@"update" ofType:@"sh"], *to = [NSHomeDirectory() stringByAppendingPathComponent:@".movie-date/update/update.sh"]; NSFileManager *f = NSFileManager.defaultManager;
+  [f removeItemAtPath:to error:nil]; [f copyItemAtPath:from toPath:to error:nil];
+  char pid[12]; snprintf(pid, sizeof pid, "%d", getpid()); char *const a[] = {"/bin/bash", (char *)to.fileSystemRepresentation, (char *)NSBundle.mainBundle.bundlePath.fileSystemRepresentation, pid, NULL};
+  posix_spawnattr_t s; posix_spawnattr_init(&s); posix_spawnattr_setflags(&s, POSIX_SPAWN_SETSID); pid_t p; posix_spawn(&p, a[0], NULL, &s, a, environ); // a session of its own, or it would end with this app
+  [NSApp terminate:nil];
+}
+- (void)menuNeedsUpdate:(NSMenu *)m {
+  self.update.title = @"Check for Updates";
+  if (self.ready) [[NSURLSession.sharedSession dataTaskWithURL:[NSURL URLWithString:[API stringByAppendingString:@"update"]] completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+    NSDictionary *x = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil; NSString *v = [x isKindOfClass:NSDictionary.class] ? x[@"latest"] : nil;
+    if ([v isKindOfClass:NSString.class] && v.length) dispatch_async(dispatch_get_main_queue(), ^{ self.update.title = [@"Update to " stringByAppendingString:v]; });
+  }] resume];
+  self.login.state = self.atLogin ? NSControlStateValueOn : NSControlStateValueOff; }
 
 // ---- the program itself
 - (void)launch {
@@ -49,7 +66,7 @@ static NSString *const URL_ = @"http://localhost:8798/", *const API = @"http://1
   NSTask *t = [NSTask new]; t.executableURL = [NSURL fileURLWithPath:[box stringByAppendingPathComponent:@"Contents/MacOS/node"]];
   t.arguments = @[[box stringByAppendingPathComponent:@"Contents/Resources/app/helper.cjs"]];
   NSMutableDictionary *env = NSProcessInfo.processInfo.environment.mutableCopy;
-  [env addEntriesFromDictionary:@{@"NO_OPEN": @"1", @"MOVIEDATE_TRAY": @"1", @"PORT": @"8798", @"MOVIEDATE_FFMPEG": [box stringByAppendingPathComponent:@"Contents/MacOS/ffmpeg"], @"MOVIEDATE_LIBRARY": [home stringByAppendingPathComponent:@"Movies/cashed_movies"]}];
+  [env addEntriesFromDictionary:@{@"NO_OPEN": @"1", @"MOVIEDATE_TRAY": @"1", @"MOVIEDATE_APP": box, @"PORT": @"8798", @"MOVIEDATE_FFMPEG": [box stringByAppendingPathComponent:@"Contents/MacOS/ffmpeg"], @"MOVIEDATE_LIBRARY": [home stringByAppendingPathComponent:@"Movies/cashed_movies"]}];
   t.environment = env; NSFileHandle *out = [NSFileHandle fileHandleForWritingAtPath:log]; [out seekToEndOfFile]; if (out) { t.standardOutput = out; t.standardError = out; } t.standardInput = NSFileHandle.fileHandleWithNullDevice;
   t.terminationHandler = ^(NSTask *x) { dispatch_async(dispatch_get_main_queue(), ^{ [self gone:x]; }); };
   NSError *e = nil; if (![t launchAndReturnError:&e]) { [self say:@"Movie Date couldn’t start" more:e.localizedDescription]; [NSApp terminate:nil]; return; }
@@ -62,6 +79,7 @@ static NSString *const URL_ = @"http://localhost:8798/", *const API = @"http://1
 }
 - (void)gone:(NSTask *)t {
   if (self.quitting) { [NSApp replyToApplicationShouldTerminate:YES]; return; }
+  if (t.terminationReason == NSTaskTerminationReasonExit && t.terminationStatus == 42) { self.task = nil; [self swap]; return; }
   self.task = nil; self.ready = NO; self.item.button.appearsDisabled = YES; [self.poll invalidate];
   if (self.lastFail && -self.lastFail.timeIntervalSinceNow > 300) self.fails = 0; self.lastFail = NSDate.date;
   if (++self.fails <= 3) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (!self.task && !self.quitting) [self launch]; }); return; } // it stopped by itself: start it again
@@ -80,6 +98,7 @@ static NSString *const URL_ = @"http://localhost:8798/", *const API = @"http://1
   NSImage *i = [NSImage imageNamed:@"menu"]; i.size = NSMakeSize(18, 18); i.template = YES; self.item.button.image = i; self.item.button.toolTip = @"Movie Date"; self.item.button.appearsDisabled = YES; [self.item.button setAccessibilityLabel:@"Movie Date"];
   NSMenu *m = [NSMenu new]; m.delegate = self; [[m addItemWithTitle:@"Open Movie Date" action:@selector(openPage) keyEquivalent:@""] setTarget:self];
   self.login = [m addItemWithTitle:@"Open at Login" action:@selector(toggleLogin) keyEquivalent:@""]; self.login.target = self;
+  self.update = [m addItemWithTitle:@"Check for Updates" action:@selector(updatePage) keyEquivalent:@""]; self.update.target = self;
   [m addItem:NSMenuItem.separatorItem]; [m addItemWithTitle:@"Quit Movie Date" action:@selector(terminate:) keyEquivalent:@"q"]; self.item.menu = m;
   if (self.atLogin) self.atLogin = YES; // keeps working if the app was moved
   [self ask:@"hello" body:nil then:^(BOOL old) {
