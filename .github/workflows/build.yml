@@ -45,7 +45,7 @@ jobs:
         with: { name: MovieDate-Mac, path: out/MovieDate-Mac.dmg }
   mac-test:
     needs: mac
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -57,7 +57,7 @@ jobs:
       - run: test/mac.sh
   mac-update:
     needs: mac
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
