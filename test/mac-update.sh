@@ -21,7 +21,7 @@ make() {
   hdiutil create -quiet -ov -volname "Movie Date" -srcfolder "$W/s" -fs HFS+ -format UDZO "$W/$1.dmg"
 }
 # offer <file> <version> [fingerprint]: what the pretend GitHub says is newest
-offer() { echo "{\"tag_name\":\"v$2\",\"assets\":[{\"name\":\"MovieDate-Mac.dmg\",\"size\":$(stat -f %z "$W/$1.dmg"),\"digest\":\"sha256:${3:-$(shasum -a 256 "$W/$1.dmg" | cut -d' ' -f1)}\",\"browser_download_url\":\"http://127.0.0.1:9381/$1.dmg\"}]}" > "$W/latest"; post update/check | grep -q "\"latest\":\"$2\""; }
+offer() { echo "{\"tag_name\":\"v$2\",\"assets\":[{\"name\":\"MovieDate-Mac.1.dmg\",\"size\":$(stat -f %z "$W/$1.dmg"),\"digest\":\"sha256:${3:-$(shasum -a 256 "$W/$1.dmg" | cut -d' ' -f1)}\",\"browser_download_url\":\"http://127.0.0.1:9381/$1.dmg\"}]}" > "$W/latest"; post update/check | grep -q "\"latest\":\"$2\""; }
 make good 90.1; make stranger 91.1 stranger; make changed 91.1 changed; make broken 92.1 broken
 (cd "$W" && exec python3 -m http.server 9381 >/dev/null 2>&1) & H=$!
 for i in $(seq 40); do curl -s -m 2 http://127.0.0.1:9381/ >/dev/null && break; sleep .5; done

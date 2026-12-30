@@ -6,6 +6,7 @@ Version numbers are shared, but not every version came out for every device. The
 - Your own stickers: make them from a GIF, a short video or a picture, up to 3 seconds long. The button is next to the reactions
 - The background can be taken away: plain colours, green screens, and backgrounds that stand still
 - One collection for both of you. What one adds or removes, the other gets too, also when they weren't there at the time. You both need this version
+- Updates are also found when a phone has added a number to the file's name
 
 ## 2.11 (30 December 2026), Windows, Mac and Android
 - Mac: updates itself. When there's a new version, press Update on the home screen or in the menu bar

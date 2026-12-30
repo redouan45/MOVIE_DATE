@@ -24,12 +24,15 @@ const release = (tag, more = {}, name = 'MovieDate-Setup.exe') => ({
   const check = async x => ((answer = x), engine.post('update/check'));
   ok('says its version', (await engine.get('hello')).version === NOW, NOW);
   ok('a newer release counts', (await check(release('v99.1'))).latest === '99.1');
+  for (const name of ['MovieDate-Setup.1.exe', 'MovieDate-Setup.(1).exe', 'MovieDate-Setup-2.exe'])
+    ok(`${name} counts too`, (await check(release('v99.1', {}, name))).latest === '99.1');
   for (const [name, x] of [
     ['this version', release('v' + NOW)],
     ['2.9, which is older than 2.10', release('v2.9')],
     ['a draft', release('v99.1', { draft: true })],
     ['a test version', release('v99.1', { prerelease: true })],
     ['a release without our file', release('v99.1', {}, 'MovieDate-Mac.dmg')],
+    ['a file with another name', release('v99.1', {}, 'Other-MovieDate-Setup.exe')],
     ['a strange version number', release('latest')],
   ])
     ok(`${name} doesn’t`, (await check(x)).latest === '');

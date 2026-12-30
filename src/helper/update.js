@@ -33,12 +33,14 @@ function get(url, hops = 5) {
     req.on('error', no);
   });
 }
+// A phone renames a second download, and GitHub turns "MovieDate-Mac (1).dmg" into "MovieDate-Mac.1.dmg". Those count too.
+const plainName = name => String(name).replace(/[ ._-]*\(?\b\d{1,2}\)?(?=\.\w+$)/, '');
 async function lookForUpdate() {
   if (!NAME || (update.state && update.state !== 'failed')) return;
   lookedAt = Date.now();
   const x = JSON.parse(await readBody(await get(RELEASES), 1e6));
   const version = /^v?(\d+(\.\d+){1,2})$/.exec(x.tag_name || '')?.[1],
-    file = (x.assets || []).find(f => f.name === NAME && f.state !== 'starter');
+    file = (x.assets || []).find(f => plainName(f.name) === NAME && f.state !== 'starter');
   const fine = version && file && !x.draft && !x.prerelease && newer(version, VERSION);
   if (!fine || !(file.browser_download_url.startsWith(MINE) || process.env.MOVIEDATE_RELEASES)) {
     offer = null;
