@@ -176,7 +176,20 @@ const server = http.createServer(async (req, res) => {
       const x = JSON.parse(await readBody(req, 1e6));
       if (a === 'memory') {
         const gone = x.recent && mem.recent.some(r => !x.recent.some(y => y.hash === r.hash));
-        for (const k of ['us', 'recent', 'marks', 'plan', 'watch', 'history', 'prefs', 'stickers', 'addons'])
+        for (const k of [
+          'us',
+          'recent',
+          'marks',
+          'plan',
+          'watch',
+          'history',
+          'prefs',
+          'stickers',
+          'addons',
+          'titles',
+          'ids',
+          'eps',
+        ])
           if (x[k] !== undefined) mem[k] = x[k];
         if (x.stickers) dropStickers(x.stickers);
         remember();

@@ -62,18 +62,19 @@
     <div class="wrap">
       <div id="inv" hidden><p></p><button></button></div>
       <div id="upd" hidden><p role="status"></p><button></button><button class="quiet">Later</button></div>
-      <form id="mform"><label for="magnet">Add a movie or show</label><div><input type="text" id="magnet" placeholder="Paste a magnet link" autocomplete="off" spellcheck="false"><button class="main">Open</button></div></form>
+      <form id="mform"><label for="magnet">Find a movie or show</label><div><input type="text" id="magnet" placeholder="Type a title, or paste a link" enterkeyhint="search" autocomplete="off" spellcheck="false"><button class="main">Go</button></div></form>
       <div class="items" id="nowbox"></div>
       <nav id="tabs" role="tablist"></nav>
-      <section class="panel" id="p-movies" role="tabpanel"><div class="items" id="movies"></div></section>
-      <section class="panel" id="p-series" role="tabpanel" hidden><div class="items" id="series"></div></section>
+      <section class="panel" id="p-movies" role="tabpanel"><div class="cards" id="movies"></div></section>
+      <section class="panel" id="p-series" role="tabpanel" hidden><div class="cards" id="series"></div></section>
       <section class="panel" id="p-hist" role="tabpanel" hidden><div class="items" id="hist"></div></section>
       <p id="empty"></p>
     </div>
   </section>
 
-  <section id="infov"><div class="wrap">
-    <h1 id="ititle"></h1><p id="iload" role="status"></p><div id="ibtns"></div><div class="eps" id="ieps"></div>
+  <section id="infov"><div class="wrap" id="infow">
+    <img id="iart" alt="" hidden><h1 id="ititle"></h1><p id="ifacts" hidden></p><p id="iabout" dir="auto" hidden></p>
+    <p id="iload" role="status"></p><div id="ibtns"></div><div id="iask"></div><div id="ichips"></div><div class="eps" id="ieps"></div>
   </div></section>
 
   <section id="stage">

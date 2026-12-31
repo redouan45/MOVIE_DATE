@@ -6,11 +6,15 @@ Watch movies in sync from two homes, with chat and reactions over the picture. M
 
 | Version | Latest | Notes |
 | --- | --- | --- |
-| Windows | 2.13 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
-| Android | 2.13 | Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
-| Mac | 2.13 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
+| Windows | 2.14 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
+| Android | 2.14 | Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
+| Mac | 2.14 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
 
 Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md).
+
+## Search and posters
+
+Titles, ratings and posters come from Stremio's public list (`v3-cinemeta.strem.io` and `images.metahub.space`). The names of links you paste are looked up there too. Versions to watch come from the Stremio addons you add yourself. The addresses are shared between the two of you, directly.
 
 ## How it fits together
 

@@ -1,5 +1,18 @@
 /* ---------- what this device remembers (kept by the program, so it survives browser clean-ups) ---------- */
-let mem = { us: null, recent: [], marks: {}, plan: [], watch: [], history: [], prefs: {}, stickers: [], addons: [] },
+let mem = {
+    us: null,
+    recent: [],
+    marks: {},
+    plan: [],
+    watch: [],
+    history: [],
+    prefs: {},
+    stickers: [],
+    addons: [],
+    titles: [],
+    ids: [],
+    eps: {},
+  },
   dirty = new Set(),
   memT = 0;
 function keep(...what) {
@@ -45,6 +58,7 @@ function track() {
       ...mem.recent.filter(r => r.hash !== pack.hash),
     ].slice(0, 24);
   }
+  trackEpisode(d, end);
   histTouch();
   keep('marks', 'recent');
 }

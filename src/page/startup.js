@@ -203,6 +203,8 @@ function watchData() {
   }
   watchData();
   loadStickers();
+  oldAddons();
+  checkAddons();
   try {
     took(await (await fetch('ready')).json());
   } catch {}

@@ -20,10 +20,10 @@ const line = (h, title, ep) => {
   h.dir = 'auto';
 };
 let homeTab = '', // empty until you pick one: then the first tab with something in it
-  asking = '', // the row whose x was pressed
-  unfolded = ''; // the show whose episodes are open
+  asking = ''; // the row whose x was pressed, or 'page' for everything on a title's page
 
-// Everything you two have, from all the lists, with each movie and episode once.
+// Everything you two have, from all the lists, with each movie and episode once. A group is one card: {key, type, title,
+// at, es: what there is to play, links, keys: what ties it to a title (see tie), tt: that title's number, t: the title, added}.
 function gather() {
   const all = new Map(), // "hash-number": one video
     links = []; // saved links with several videos
@@ -47,29 +47,51 @@ function gather() {
   }
   for (const x of liveWatch())
     if (x.single) add(x.k, x.i, x, { watch: x });
-    else links.push({ ...x, hash: x.k, tv: watchIsSeries(x) });
-  const tv = new Set([...all.values(), ...links].filter(x => x.tv).map(x => x.hash)),
-    movies = [],
+    else links.push({ ...x, hash: x.k, tv: watchIsSeries(x), watch: x });
+  const tv = new Set([...all.values(), ...links].filter(x => x.tv).map(x => x.hash));
+  for (const x of mem.ids) if (x.id && !x.gone) x.h.length === 40 ? tv.add(x.h) : tv.delete(x.h.slice(0, 40));
+  const movies = new Map(),
     series = new Map();
+  const group = (to, key, type, title, t) => {
+    if (!to.has(key))
+      to.set(key, { key, type, title, at: 0, es: [], links: [], keys: [], tt: '', t: null, added: null });
+    const g = to.get(key);
+    if (t && !g.tt) Object.assign(g, { tt: t.id, t: { id: t.id, type, name: t.name, year: t.year } });
+    return g;
+  };
   for (const e of [...all.values(), ...links]) {
+    const flat = x => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
     if (!tv.has(e.hash)) {
-      const own = (e.ep || '').replace(/^Episode \d+(–\d+)?(: )?/, ''); // a film out of a pack goes by its own name
-      movies.push({ ...e, title: own || e.title, ep: '' });
+      const own = (e.ep || '').replace(/^Episode \d+(–\d+)?(: )?/, ''), // a film out of a pack goes by its own name
+        t = tieOf(e.k),
+        g = group(movies, t?.id || e.k, 'movie', own || e.title, t?.id && t);
+      g.es.push({ ...e, title: own || e.title, ep: '' });
+      if (e.k !== e.hash) g.keys.push(e.k);
+      g.at = Math.max(g.at, e.at);
       continue;
     }
-    const flat = x => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''),
-      id = flat(e.title.replace(/[ (]*\b(19|20)\d\d\)?$/, '')) || flat(e.title) || e.hash,
-      s = series.get(id) || { k: id, title: e.title, at: 0, eps: [], links: new Map() };
-    series.set(id, s);
-    if (e.at >= s.at) Object.assign(s, { at: e.at, title: e.title });
-    s.links.set(e.hash, s.links.get(e.hash) || { uri: e.uri });
-    if (e.k === e.hash) s.links.get(e.hash).watch = e;
-    else s.eps.push(e);
+    const t = tieOf(e.hash),
+      id = t?.id || flat(e.title.replace(/[ (]*\b(19|20)\d\d\)?$/, '')) || flat(e.title) || e.hash,
+      g = group(series, id, 'series', e.title, t?.id && t);
+    if (e.at >= g.at) Object.assign(g, { at: e.at, title: e.title });
+    if (!g.keys.includes(e.hash)) {
+      g.keys.push(e.hash);
+      g.links.push({ hash: e.hash, uri: e.uri });
+    }
+    if (e.k === e.hash) g.links.find(l => l.hash === e.hash).watch = e;
+    g.es.push(e);
   }
+  for (const x of liveTitles()) {
+    const g = group(x.type === 'series' ? series : movies, x.id, x.type, x.name, x);
+    g.added = x;
+    g.at = Math.max(g.at, x.at);
+  }
+  for (const g of [...movies.values(), ...series.values()])
+    if (g.tt) g.title = detailsOf(g.tt)?.name || g.t.name || g.title;
   const place = e => (/^S(\d+)/.exec(e.ep)?.[1] || 0) * 1000 + +(/(?:E|Episode )(\d+)/.exec(e.ep)?.[1] || 0);
-  for (const s of series.values()) s.eps.sort((a, b) => place(a) - place(b));
+  for (const g of series.values()) g.es.sort((a, b) => place(a) - place(b));
   const latest = (a, b) => b.at - a.at;
-  return { movies: movies.sort(latest), series: [...series.values()].sort(latest) };
+  return { movies: [...movies.values()].sort(latest), series: [...series.values()].sort(latest) };
 }
 // How far a video's download is, here and at your partner's.
 const share = e => {
@@ -107,7 +129,7 @@ function standing(e) {
   const x = [left || seen, where].filter(Boolean);
   return x.length > 1 ? `${x[0]}, ${x[1][0].toLowerCase()}${x[1].slice(1)}` : x[0] || 'Saved for later';
 }
-const start = e => (e.k === e.hash ? look(e.uri) : open(e.uri, e.i));
+const start = e => (e.k === e.hash ? step({ uri: e.uri }) : open(e.uri, e.i));
 // Closes a movie that's about to be deleted.
 function closeOpen(k) {
   if (pack?.vids.find(f => f.i === chosen)?.src !== k) return;
@@ -121,7 +143,8 @@ function closeOpen(k) {
 }
 const hasFile = e => !!e.file || local.has(e.k),
   isShared = e => !!(e.plan || e.watch);
-function remove(list, fileToo) {
+function remove(list, fileToo, title) {
+  if (title) titleDrop(title.id);
   for (const e of list) {
     if (fileToo && hasFile(e)) {
       closeOpen(e.k);
@@ -136,11 +159,11 @@ function remove(list, fileToo) {
   asking = '';
   drawHome();
 }
-// The x never acts by itself: it opens this under the row, which says what will happen.
-function question(list) {
+// Removing never happens by itself: this opens first, and says what will happen.
+function question(list, title) {
   const files = list.filter(hasFile).length,
-    shared = list.some(isShared),
-    listed = list.some(e => isShared(e) || (e.rec && !e.file)),
+    shared = !!title || list.some(isShared),
+    listed = !!title || list.some(e => isShared(e) || (e.rec && !e.file)),
     both = shared ? ' for both of you' : '';
   const say = files
     ? `${files > 1 ? `${files} files are` : 'The file is'} on this device.${shared ? ' Taking it off the list is for both of you.' : ''}`
@@ -156,7 +179,7 @@ function question(list) {
         ? [
             make('button', {
               textContent: files ? 'Remove, keep the file' : 'Remove',
-              onclick: () => remove(list, false),
+              onclick: () => remove(list, false, title),
             }),
           ]
         : []),
@@ -164,7 +187,7 @@ function question(list) {
         ? [
             make('button', {
               textContent: `${listed ? 'Remove and delete' : 'Delete'} the file${files > 1 ? 's' : ''}`,
-              onclick: () => remove(list, true),
+              onclick: () => remove(list, true, title),
             }),
           ]
         : []),
@@ -185,14 +208,14 @@ const ask = (id, title) =>
     drawHome();
   });
 
-// A movie, or one episode inside a show.
-function videoRow(box, e) {
+// One thing to play, on the page of its movie or show. alone: the page itself already has the button to watch it.
+function videoRow(box, e, alone) {
   const name = e.ep || e.title,
     id = 'v' + e.k,
     missing = !!e.plan && !hasFile(e),
     bars = !!e.plan && (loadingHere(e) || (hasFile(e) && theirs.get(e.k) < 100)),
     main = e.rec && !e.rec.end ? 'Continue' : e.k === e.hash ? 'Choose' : 'Watch';
-  const r = row(box, id, [name, missing, bars, main, asking === id, isShared(e), hasFile(e)].join(), el => {
+  const r = row(box, id, [name, missing, bars, main, asking === id, isShared(e), hasFile(e), alone].join(), el => {
     const h = make('h3'),
       p = make('p'),
       two = make('div', { className: 'two' }),
@@ -211,7 +234,7 @@ function videoRow(box, e) {
         'div',
         { className: 'act' },
         ...(missing ? [make('button', { textContent: 'Download', onclick: () => dl(now.plan, true) })] : []),
-        make('button', { className: 'main', textContent: main, onclick: () => start(now) }),
+        ...(alone ? [] : [make('button', { className: 'main', textContent: main, onclick: () => start(now) })]),
         ask(id, name),
       ),
       ...(asking === id ? [question([e])] : []),
@@ -236,93 +259,66 @@ function videoRow(box, e) {
   return r;
 }
 const newest = list => list.filter(e => e.rec).sort((a, b) => b.rec.at - a.rec.at)[0];
-function showRow(s) {
-  const id = 's' + s.k,
-    links = [...s.links.values()],
-    saved = links.filter(l => l.watch).map(l => l.watch),
-    last = newest(s.eps),
-    next =
-      last ||
-      s.eps.find(e => hasFile(e) && !loadingHere(e) && !(e.file && mark(e.file) === 'end')) ||
-      s.eps.find(hasFile) ||
-      s.eps[0] ||
-      saved[0],
-    main = last ? (last.rec.end ? 'Next episode' : 'Continue') : next.k === next.hash ? 'Choose' : 'Watch',
-    wide = unfolded === s.k && s.eps.length > 0;
-  const shape = [
-    s.title,
-    main,
-    wide,
-    asking === id,
-    s.eps.map(e => e.k + hasFile(e) + isShared(e)),
-    links.map(l => l.uri),
-  ];
-  const r = row($('series'), id, shape.join(), el => {
-    const h = make('h3'),
-      p = make('p'),
-      box = make('div', { className: 'items sub' });
-    let go = next;
-    line(h, s.title, '');
-    const eps = make('button', {
-      textContent: 'Episodes',
-      onclick: () => {
-        if (!s.eps.length && links.length === 1) return look(links[0].uri);
-        unfolded = unfolded === s.k ? '' : s.k;
-        drawHome();
-      },
-    });
-    eps.setAttribute('aria-expanded', wide);
-    el.append(
-      h,
-      p,
-      make(
-        'div',
-        { className: 'act' },
-        ...(s.eps.length ? [eps] : []),
-        make('button', { className: 'main', textContent: main, onclick: () => start(go) }),
-        ask(id, s.title),
-      ),
-      ...(asking === id ? [question([...s.eps, ...saved])] : []),
-      ...(wide
-        ? [
-            box,
-            make(
-              'div',
-              { className: 'more' },
-              ...links.map((l, i) =>
-                make('button', {
-                  className: 'quiet',
-                  textContent: links.length > 1 ? `Everything in link ${i + 1}` : 'All episodes in this link',
-                  onclick: () => look(l.uri),
-                }),
-              ),
-            ),
-          ]
-        : []),
-    );
-    return (x, now) => {
-      go = now;
-      const loading = x.eps.filter(loadingHere),
-        here = x.eps.filter(e => hasFile(e) && !loadingHere(e)).length;
-      p.textContent = last
-        ? `${now.ep}${now.rec.end ? '' : `, ${fmt(now.rec.dur - now.rec.pos)} left`}`
-        : loading.length
-          ? `${loading[0].ep.replace(/:.*/, '')}: ${loadText(loading[0]).replace(/^D/, 'd')}`
-          : here
-            ? `${here} ${here > 1 ? 'episodes' : 'episode'} on this device`
-            : standing(now);
-      if (wide)
-        lay(
-          box,
-          x.eps.map(e => videoRow(box, e)),
+// A poster, with how it stands on top. Everything else is on its page.
+function card(g) {
+  const d = g.tt ? wantDetails(g.t) : null;
+  return Object.assign(
+    row($(g.type === 'series' ? 'series' : 'movies'), 'c' + g.key, [g.tt, g.title].join(), el => {
+      const art = make('div', { className: 'poster' }),
+        name = make('h3', { textContent: g.title, dir: 'auto' }),
+        facts = make('p'),
+        flag = make('span', { className: 'flag' }),
+        bar = make('progress', { max: 1 }),
+        b = make('button', {}, art, name, facts);
+      if (g.tt) {
+        const i = make('img', { alt: '', loading: 'lazy', src: poster(g.tt) });
+        i.onerror = () => i.remove();
+        art.append(make('span', { className: 'name', textContent: g.title, dir: 'auto' }), i);
+      } else art.append(make('span', { className: 'name', textContent: g.title, dir: 'auto' }));
+      art.append(flag, bar);
+      el.className = 'card';
+      el.append(b);
+      return (g, d) => {
+        const m = mainOf(g),
+          loading = g.es.find(loadingHere),
+          fresh = isNew(g),
+          r = m?.e?.rec,
+          part = r && !r.end ? r.pos / (r.dur || 1) : m?.part || 0,
+          seen = g.type !== 'series' && g.es.some(e => e.file && mark(e.file) === 'end');
+        b.onclick = () => openTitle(g.t || { id: '', type: g.type, name: g.title }, g.es[0]?.k);
+        flag.textContent = loading
+          ? `${Math.floor(local.get(loading.k).got * 100)}%`
+          : fresh
+            ? 'New'
+            : seen || g.es.some(hasFile)
+              ? '✓'
+              : '';
+        flag.className = 'flag' + (fresh && !loading ? ' new' : '');
+        flag.hidden = !flag.textContent;
+        bar.hidden = !(part > 0);
+        bar.value = part;
+        facts.textContent = [d?.year || g.t?.year, d?.rating && `★ ${d.rating}`].filter(Boolean).join(' · ');
+        b.title = say2(g);
+        b.setAttribute(
+          'aria-label',
+          [g.title, facts.textContent, fresh ? 'New episode' : '', say2(g)].filter(Boolean).join(', '),
         );
-    };
-  });
-  r.set(s, next);
-  return r;
+      };
+    }),
+    { g, d },
+  );
+}
+function addArt(el, id) {
+  const i = make('img', { className: 'art', alt: '', src: poster(id) });
+  i.onerror = () => {
+    i.remove();
+    el.classList.remove('art');
+  };
+  el.classList.add('art');
+  el.append(i);
 }
 // One card on top: the movie that's open, or the last thing you didn't finish.
-function topCard(all) {
+function topCard(all, series) {
   if (pack && ready)
     return row($('nowbox'), 'now', pack.hash + chosen, el => {
       const h = make('h3'),
@@ -337,13 +333,38 @@ function topCard(all) {
       };
     });
   const e = newest(all);
+  // The next episode of a show whose episodes each came from a link of their own.
+  const up = series.map(g => ({ g, n: nextEp(g) })).sort((a, b) => (b.n?.last || 0) - (a.n?.last || 0))[0];
+  if (up?.n?.last > (e ? e.rec.at + 6e4 : 0))
+    return row($('nowbox'), 'top', ['up', up.g.key, up.n.s, up.n.e].join(), el => {
+      const m = mainOf(up.g);
+      addArt(el, up.g.tt);
+      const h = make('h3');
+      line(h, up.g.title, `S${up.n.s} E${up.n.e}`);
+      el.append(
+        h,
+        make('p', { textContent: m.part ? m.says.replace(/^.*?, /, '') : up.n.name || 'The next episode' }),
+        make('progress', { max: 1, value: m.part || 0, hidden: !m.part }),
+        make(
+          'div',
+          { className: 'act' },
+          make('button', {
+            className: 'main',
+            textContent: m.part ? 'Continue' : 'Next episode',
+            onclick: () => mainOf(up.g).go(),
+          }),
+        ),
+      );
+      return () => {};
+    });
   if (!e) return null;
   const x = e.rec;
-  return row($('nowbox'), 'top', [e.k, x.end, e.title].join(), el => {
+  return row($('nowbox'), 'top', [e.k, x.end, e.title, e.tt].join(), el => {
     const h = make('h3'),
       p = make('p'),
       g = make('progress', { max: 1, hidden: x.end });
     line(h, e.title, e.ep);
+    if (e.tt) addArt(el, e.tt);
     const go = make('button', {
       className: 'main',
       textContent: x.end ? 'Next episode' : 'Continue',
@@ -408,12 +429,12 @@ function historyRows() {
     });
 }
 const EMPTY = {
-  movies: 'No movies yet. Paste a magnet link above to watch one now, or save it for tonight.',
-  series: 'No series yet. Paste a magnet link above to add one.',
+  movies: 'No movies yet. Type a title above to find one, or paste a magnet link.',
+  series: 'No series yet. Type a title above to add a whole show, or paste a magnet link.',
   hist: 'What you two watch together shows up here.',
 };
 function drawHome() {
-  if (view !== 'home') return;
+  if (view !== 'home') return drawTitle();
   const here = !!conn?.open;
   const seat = mem.us?.seat ? 2 : 1,
     other = 3 - seat;
@@ -428,17 +449,21 @@ function drawHome() {
       ? 'Get a movie ready meanwhile.'
       : `Your partner joins with the code ${pretty(room)}`;
   const { movies, series } = gather(),
-    all = [...movies, ...series.flatMap(s => s.eps)],
-    top = topCard(all);
+    all = [...movies, ...series].flatMap(g => g.es.map(e => ({ ...e, title: g.title, tt: g.tt }))),
+    top = topCard(all, series);
   lay($('nowbox'), top ? [top] : []);
   top?.set(newest(all));
   const hist = historyRows(),
     tab = homeTab || (movies.length || !series.length ? 'movies' : 'series');
-  lay(
-    $('movies'),
-    movies.map(e => videoRow($('movies'), e)),
-  );
-  lay($('series'), series.map(showRow));
+  for (const [id, groups] of [
+    ['movies', movies],
+    ['series', series],
+  ]) {
+    const cards = groups.map(card);
+    for (const c of cards) c.set(c.g, c.d);
+    lay($(id), cards);
+  }
+  match([...movies, ...series]);
   lay($('hist'), hist);
   const tabs = [
     ['movies', 'Movies', movies.length],

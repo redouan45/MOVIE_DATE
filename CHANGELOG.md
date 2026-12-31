@@ -2,6 +2,16 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.14 (31 December 2026), Windows, Mac and Android
+- Movies and Series are posters now, with the year and the IMDb rating. Tap one for its page: description, seasons, episodes, and where you are
+- Add a whole show or a movie from search, without downloading anything. It's on the list for both of you. A new episode shows "New"
+- Search works on Windows and Mac too. Versions are sorted by how many people share them
+- Search addons are shared: what one adds or removes, the other gets too. An address that seems to hold a personal key asks first
+- Links you paste get a poster when the name and year are clear. "Wrong movie?" lets you choose
+- Both of you need this version to see shows and addons the other added
+- Fixed: a saved link with several videos couldn't be taken off the list
+- Fixed: the page could stay empty on Macs with a Safari older than 16.4
+
 ## 2.13 (31 December 2026), Android
 - Search by title. Pick a movie or an episode, then one of the versions on offer. You add the address of a Stremio addon once; it stays on this device
 - Not on Windows and Mac yet. Your partner can watch along with 2.12 or older

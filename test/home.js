@@ -1,7 +1,7 @@
 // The home screen, with a made-up library: every state a movie can be in, shows from several links, and lists from version 2.9.
-// npm run build, then: node test/home.js [folder for pictures]
+// npm run build, then: node test/home.js [folder for pictures]. MAKING=safari: in Safari's engine.
 const fs = require('fs');
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 const { nap, ok, until, Engine } = require('./kit');
 const pictures = process.argv[2];
 
@@ -87,7 +87,7 @@ const ready = {
 (async () => {
   const engine = await new Engine(8861).start();
   await engine.post('memory', memory);
-  const browser = await chromium.launch(),
+  const browser = await (process.env.MAKING === 'safari' ? webkit : chromium).launch(),
     errors = [],
     sent = [];
   const visit = async (size, data = ready, where = engine) => {
@@ -95,6 +95,7 @@ const ready = {
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => {
       window.PEER_CONFIG = { host: '127.0.0.1', port: 9, secure: false };
+      window.TITLE_SEARCH = window.POSTERS = 'http://127.0.0.1:9'; // nobody there: everything has to work without posters
     });
     await page.route('**/ready', r => r.fulfill({ json: data }));
     await page.route('**/plan', r => {
@@ -117,18 +118,30 @@ const ready = {
   const wide = { width: 1100, height: 760 };
   const page = await visit(wide);
   const shot = async (p, name) => pictures && (await p.screenshot({ path: `${pictures}/${name}.png` }));
+  // A card says its name and how it stands; its page has the button.
   const list = (id, p = page) =>
     p.evaluate(
       id =>
         [...document.getElementById(id).children].map(e =>
-          [
-            e.querySelector('h3').textContent,
-            e.querySelector('p').textContent,
-            e.querySelector('.main').textContent,
-          ].join(' | '),
+          [e.querySelector('h3').textContent, e.querySelector('p').textContent, e.querySelector('button').title].join(
+            ' | ',
+          ),
         ),
       id,
     );
+  const nowbox = () =>
+    page.evaluate(() =>
+      [...document.getElementById('nowbox').children].map(e =>
+        ['h3', 'p', '.main'].map(x => e.querySelector(x).textContent).join(' | '),
+      ),
+    );
+  const card = (title, id = 'movies') =>
+    page.locator(`#${id} > .card`, { has: page.getByRole('heading', { name: title, exact: true }) });
+  const visitPage = async (title, id) => {
+    await card(title, id).click();
+    return page.innerText('#ibtns');
+  };
+  const home = () => page.click('#home');
   const tab = (name, p = page) => p.locator('#tabs button', { hasText: name }).click();
   const has = (rows, title, ...words) => {
     const hits = rows.filter(r => r.startsWith(title + ' | '));
@@ -136,7 +149,7 @@ const ready = {
   };
   await page.evaluate(p => receive({ t: 'prog', p }), { [H(3) + '-0']: 100 });
 
-  const top = await list('nowbox');
+  const top = await nowbox();
   ok(
     'Continue shows the last thing you didn’t finish',
     top.length === 1 && /^Dark: S1 E4.*50:00 left \| Continue/.test(top[0]),
@@ -144,28 +157,63 @@ const ready = {
   );
   let movies = await list('movies');
   for (const [title, ...words] of [
-    ['Heat', '50:00 left', 'Continue'],
-    ['Dune 2021', 'Ready on both sides', 'Watch'],
+    ['Heat', '50:00 left'],
+    ['Dune 2021', 'Ready on both sides'],
     ['Loading Film', 'Downloading 40%', 'MB/s'],
     ['Partner Pick', 'Not on this device yet'],
-    ['Alien', 'Saved for later', 'Watch'],
+    ['Alien', 'Saved for later'],
     ['Only A File 2019', 'On this device'],
     ['Iron Man 2 2010', 'Not on this device yet'],
-    ['Film Pack', 'Saved for later', 'Choose'],
+    ['Film Pack', 'Saved for later'],
     ['12 Angry Men 1957', 'Saved for later'],
   ])
     ok(`movies: ${title}, once`, has(movies, title, ...words), movies.find(r => r.startsWith(title)) || '');
   ok('and nothing else', movies.length === 10, movies.join(' / '));
+  const flags = await page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('#movies .card')].map(c => [
+        c.querySelector('h3').textContent,
+        c.querySelector('.flag').textContent + (c.querySelector('progress').hidden ? '' : ' bar'),
+      ]),
+    ),
+  );
+  ok(
+    'posters show progress, a tick, and downloads',
+    flags.Heat === ' bar' && flags['Dune 2021'] === '✓' && flags['Loading Film'] === '40%' && flags.Alien === '',
+    JSON.stringify(flags),
+  );
+  for (const [title, button] of [
+    ['Heat', 'Continue'],
+    ['Dune 2021', 'Watch'],
+    ['Alien', 'Watch'],
+    ['Film Pack', 'Choose'],
+  ]) {
+    const buttons = await visitPage(title);
+    ok(`${title}: ${button}`, buttons.startsWith(button), buttons.replace(/\n+/g, ', '));
+    await home();
+  }
+  await visitPage('Loading Film');
+  const sides = (await page.innerText('#ieps .two')).replace(/\s+/g, ' ');
+  ok('its page shows both downloads', /You 40% Ben –/.test(sides), sides);
+  await home();
   await shot(page, 'movies');
   await tab('Series');
   const series = await list('series');
-  ok('one row for a show from two links', has(series, 'Dark', 'S1 E4', '50:00 left', 'Continue'), series.join(' / '));
-  ok('a finished episode offers the next', has(series, 'Severance', 'S2 E2', 'Next episode'));
-  ok('a show saved in 2.9 is still a show', has(series, 'Old Show', 'Choose') && series.length === 3);
-  const dark = page.locator('#series > .item', { has: page.getByRole('heading', { name: 'Dark', exact: true }) });
-  await dark.getByRole('button', { name: 'Episodes', exact: true }).click();
-  const eps = await dark.locator('.sub h3').allTextContents();
-  ok('its episodes are in order', eps.map(x => x.replace(/:.*/, '')).join() === 'S1 E4,S1 E5,S2 E1', eps.join());
+  ok('one row for a show from two links', has(series, 'Dark', 'S1 E4', '50:00 left'), series.join(' / '));
+  ok('a finished episode offers the next', has(series, 'Severance', 'S2 E2'));
+  ok('a show saved in 2.9 is still a show', has(series, 'Old Show', 'Saved for later') && series.length === 3);
+  ok('Next episode on its page', /^Next episode/.test(await visitPage('Severance', 'series')));
+  await home();
+  ok('Choose for a whole link', /^Choose/.test(await visitPage('Old Show', 'series')));
+  await home();
+  ok('Continue on its page', /^Continue/.test(await visitPage('Dark', 'series')));
+  const eps = async () => (await page.locator('#ieps .ep b').allTextContents()).join();
+  const first = await eps();
+  await page.locator('#ichips').getByText('Season 2').click();
+  ok('its episodes are in order, by season', first === '4,5' && (await eps()) === '1', `${first} / ${await eps()}`);
+  await page.locator('#ichips').getByText('Season 1').click();
+  await shot(page, 'show');
+  await home();
   await shot(page, 'series');
   await tab('History');
   ok(
@@ -174,24 +222,27 @@ const ready = {
   );
   await shot(page, 'history');
 
-  // The x
+  // Removing
   await tab('Movies');
-  const item = title =>
-    page.locator('#movies > .item', { has: page.getByRole('heading', { name: title, exact: true }) });
-  await item('Dune 2021').getByLabel('Remove Dune 2021').click();
+  const press = (where, name) => page.locator(where).getByRole('button', { name, exact: true }).click();
+  await visitPage('Dune 2021');
+  await press('#ibtns', 'Remove');
   ok(
-    'the x only asks',
-    sent.length === 0 && (await item('Dune 2021').locator('.ask').isVisible()),
-    await item('Dune 2021').locator('.ask p').innerText(),
+    'Remove only asks',
+    sent.length === 0 && (await page.isVisible('#iask .ask')),
+    await page.innerText('#iask .ask p'),
   );
   await shot(page, 'remove');
   await page.evaluate(d => took(d), ready);
-  ok('and stays open while numbers change', await item('Dune 2021').locator('.ask').isVisible());
-  await item('Dune 2021').getByText('Cancel').click();
-  ok('Cancel changes nothing', sent.length === 0 && !(await item('Dune 2021').locator('.ask').count()));
-  await item('Dune 2021').getByLabel('Remove Dune 2021').click();
-  await item('Dune 2021').getByText('Remove, keep the file').click();
   await nap(300);
+  ok('and stays open while numbers change', await page.isVisible('#iask .ask'));
+  await press('#iask', 'Cancel');
+  await nap(300);
+  ok('Cancel changes nothing', sent.length === 0 && !(await page.locator('#iask .ask').count()));
+  await press('#ibtns', 'Remove');
+  await press('#iask', 'Remove, keep the file');
+  await nap(400);
+  await home();
   ok(
     'keeping the file keeps it',
     sent.length === 1 &&
@@ -199,27 +250,45 @@ const ready = {
       !sent[0].on &&
       has(await list('movies'), 'Dune 2021', 'On this device'),
   );
-  await item('Dune 2021').getByLabel('Remove Dune 2021').click();
-  await item('Dune 2021').getByText('Delete the file').click();
-  await nap(300);
+  await visitPage('Dune 2021');
+  await press('#ibtns', 'Remove');
+  await page.locator('#iask').getByText('Delete the file').click();
+  await nap(400);
+  ok('a movie that’s gone closes its page', await page.isVisible('#homev'));
   ok(
     'Delete deletes that one file',
-    sent.length === 2 && sent[1].keep === false && sent[1].uri.includes(H(3)) && !(await item('Dune 2021').count()),
+    sent.length === 2 && sent[1].keep === false && sent[1].uri.includes(H(3)) && !(await card('Dune 2021').count()),
   );
-  await item('Alien').getByLabel('Remove Alien').click();
-  ok('no file, so no question about one', !/file/.test(await item('Alien').locator('.ask').innerText()));
-  await item('Alien').getByRole('button', { name: 'Remove', exact: true }).click();
-  ok('removing a saved movie', !(await item('Alien').count()) && sent.length === 2);
-  await item('Heat').getByLabel('Remove Heat').click();
-  await item('Heat').getByRole('button', { name: 'Remove', exact: true }).click();
-  ok('removing an unfinished movie', !(await item('Heat').count()));
+  const drop = async title => {
+    await visitPage(title);
+    await press('#ibtns', 'Remove');
+    const says = await page.innerText('#iask .ask');
+    await press('#iask', 'Remove');
+    await nap(400);
+    return says;
+  };
+  ok('no file, so no question about one', !/file/.test(await drop('Alien')));
+  ok('removing a saved movie', !(await card('Alien').count()) && sent.length === 2);
+  await drop('Film Pack');
+  ok('removing a saved link with several videos', !(await card('Film Pack').count()));
+  await drop('Heat');
+  ok('removing an unfinished movie', !(await card('Heat').count()));
   await tab('Series');
-  await dark.getByLabel('Remove Dark', { exact: true }).click();
-  await dark.locator('.ask').first().getByText('Remove and delete').click();
-  await nap(300);
+  await visitPage('Dark', 'series');
+  await page.getByLabel('More for episode 5').click();
+  await page
+    .locator('#ieps .sub')
+    .getByLabel(/^Remove S1 E5/)
+    .click();
+  await page.locator('#ieps .sub').getByText('Remove and delete the file').click();
+  await nap(400);
+  ok('removing one episode leaves the rest', sent.length === 3 && (await eps()) === '4', await eps());
+  await press('#ibtns', 'Remove');
+  await press('#iask', 'Remove');
+  await nap(400);
   ok(
     'removing a show removes all of it',
-    !(await dark.count()) && !(await page.locator('#nowbox', { hasText: 'Dark' }).count()),
+    !(await card('Dark', 'series').count()) && !(await page.locator('#nowbox', { hasText: 'Dark' }).count()),
   );
   ok('but not other files', (await tab('Movies'), has(await list('movies'), 'Only A File 2019', 'On this device')));
 
@@ -266,8 +335,11 @@ const ready = {
     ok(`fits a ${name}`, over <= 0, `${over} px too wide`);
     await shot(p, name);
     await tab('Series', p);
-    await p.getByRole('button', { name: 'Episodes', exact: true }).first().click();
     await shot(p, name + '-series');
+    await p.locator('#series .card').first().click();
+    const wide = await p.evaluate(() => infov.scrollWidth - infov.clientWidth);
+    ok('and so does a show’s page', wide <= 0, `${wide} px too wide`);
+    await shot(p, name + '-show');
   }
   const fresh = await new Engine(8862).start();
   await fresh.post('memory', { us: memory.us });
@@ -286,7 +358,7 @@ const ready = {
     })),
   });
   const many = await visit(wide, { list: [], saved: [], copying: false }, fresh);
-  ok('forty movies', (await many.locator('#movies .item').count()) === 40);
+  ok('forty movies', (await many.locator('#movies .card').count()) === 40);
   ok('no errors on the page', !errors.length, errors.join('; '));
   await browser.close();
   await engine.stop();

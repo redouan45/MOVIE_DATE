@@ -1,20 +1,4 @@
-/* ---------- searching by title, on the phone for now. Titles come from Stremio's public list. Where to get them comes from
-   addons you add yourself: any address that speaks Stremio's addon language. Addresses can hold a personal key, so they stay
-   on this device and are never sent to the other person. ---------- */
-const TITLES = window.TITLE_SEARCH || 'https://v3-cinemeta.strem.io',
-  canSearch = !!phone;
-async function getJson(url, seconds = 25) {
-  const stop = new AbortController(),
-    timer = setTimeout(() => stop.abort(), seconds * 1000);
-  try {
-    const r = await fetch(url, { signal: stop.signal, credentials: 'omit' });
-    if (!r.ok) throw 0;
-    return await r.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
+/* ---------- searching by title, and the versions the addons know ---------- */
 /* one screen after the other, and the phone's back button goes back through them */
 let steps = [];
 function step(s) {
@@ -29,18 +13,31 @@ function searchBack() {
   showStep();
   return true;
 }
+// Empties the screen for whatever comes next.
+function blank(title, says) {
+  $('ititle').textContent = title;
+  $('iload').textContent = says;
+  $('iload').hidden = !says;
+  $('iart').hidden = $('ifacts').hidden = $('iabout').hidden = true;
+  $('infow').classList.remove('art');
+  for (const id of ['ibtns', 'iask', 'ichips', 'ieps']) $(id).replaceChildren();
+}
 async function showStep() {
   const s = steps[steps.length - 1];
   if (s.uri) return look(s.uri, s);
   const n = ++looks;
   sheet = null;
-  $('ititle').textContent = s.title;
-  $('iload').textContent = s.data ? '' : 'Searching…';
-  $('iload').hidden = false;
-  $('ibtns').replaceChildren();
-  $('ieps').replaceChildren();
+  page = null;
   if (view !== 'info') setView('info');
   $('infov').scrollTop = 0;
+  if (s.page) {
+    page = s;
+    blank(s.t.name || '', '');
+    drawTitle(true);
+    $('infov').scrollTop = s.top || 0;
+    return;
+  }
+  blank(s.title, s.data ? '' : 'Searching…');
   try {
     s.data = s.data || (await s.load());
     if (n !== looks || view !== 'info') return;
@@ -49,30 +46,18 @@ async function showStep() {
   } catch (e) {
     if (n !== looks || view !== 'info') return;
     $('iload').textContent = (e && e.plain) || 'That didn’t work. Check your internet connection.';
+    $('iload').hidden = false;
     $('ibtns').replaceChildren(make('button', { textContent: 'Try again', onclick: showStep }));
   }
 }
 
-/* titles, then episodes */
-const list = x => (Array.isArray(x) ? x : []);
-function search(words) {
+/* titles. pick: instead of opening one, for saying which movie a link is */
+function search(words, pick, only) {
   const load = async () => {
-    const of = type =>
-      getJson(`${TITLES}/catalog/${type}/top/search=${encodeURIComponent(words)}.json`).then(x =>
-        list(x.metas)
-          .filter(m => m && /^tt\d+$/.test(m.id))
-          .slice(0, 20)
-          .map(m => ({
-            type,
-            id: m.id,
-            name: str(m.name, 150),
-            year: str(m.releaseInfo, 12),
-            art: str(m.poster, 300),
-          })),
-      );
-    const [movies, shows] = await Promise.allSettled([of('movie'), of('series')]);
-    if (movies.status !== 'fulfilled' && shows.status !== 'fulfilled') throw 0;
-    const [a, b] = [movies.value || [], shows.value || []];
+    const kinds = only ? [only] : ['movie', 'series'],
+      got = await Promise.allSettled(kinds.map(type => findTitles(type, words)));
+    if (got.every(g => g.status !== 'fulfilled')) throw 0;
+    const [a, b = []] = got.map(g => g.value || []);
     return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]])
       .flat()
       .filter(Boolean);
@@ -80,70 +65,64 @@ function search(words) {
   const draw = found => {
     $('iload').textContent = found.length ? '' : 'Nothing found. Check the spelling, or try fewer words.';
     $('iload').hidden = !!found.length;
-    $('ieps').replaceChildren(
-      ...found.map(m => {
-        const art = make('img', { className: 'art', alt: '', loading: 'lazy', onerror: () => (art.style.opacity = 0) });
-        if (/^https:/.test(m.art)) art.src = m.art;
-        const b = make(
-          'button',
-          { onclick: () => (m.type === 'movie' ? sources(m, m.id, m.name) : chapters(m)) },
-          art,
-          make('span', { dir: 'auto', textContent: m.name }),
-          make('small', { textContent: `${m.type === 'movie' ? 'Movie' : 'Series'}\n${m.year}` }),
+    if (pick) {
+      const again = make('input', { type: 'text', value: words, ariaLabel: 'Title' }),
+        form = make(
+          'form',
+          { className: 'again' },
+          again,
+          make('button', { className: 'main', textContent: 'Search' }),
         );
-        return make('div', { className: 'ep' }, b);
+      form.onsubmit = e => {
+        e.preventDefault();
+        if (!again.value.trim()) return;
+        steps.pop();
+        search(again.value.trim(), pick, only);
+      };
+      $('ibtns').replaceChildren(
+        form,
+        make('button', { className: 'quiet', textContent: 'None of these', onclick: () => pick(null) }),
+      );
+    }
+    $('ieps').replaceChildren(
+      ...found.map(t => {
+        const art = make('img', { className: 'art', alt: '', loading: 'lazy', src: poster(t.id) });
+        art.onerror = () => (art.style.opacity = 0);
+        const row = make(
+          'div',
+          { className: 'ep' },
+          make(
+            'button',
+            { onclick: () => (pick ? pick(t) : openTitle(t)) },
+            art,
+            make('span', { dir: 'auto', textContent: t.name }),
+            make('small', { textContent: `${t.type === 'movie' ? 'Movie' : 'Series'}\n${t.year}` }),
+          ),
+        );
+        if (!pick) {
+          const plus = make('button', { className: 'get' }),
+            tick = () => {
+              const on = !!added(t.id);
+              plus.innerHTML = on ? TICK : PLUS;
+              plus.title = plus.ariaLabel = on ? 'On your list' : `Add to ${t.type === 'series' ? 'Series' : 'Movies'}`;
+              plus.setAttribute('aria-pressed', on);
+            };
+          plus.onclick = () => {
+            titleAdd(t);
+            tick();
+          };
+          tick();
+          row.append(plus);
+        }
+        return row;
       }),
     );
   };
-  step({ title: `“${words}”`, load, draw });
+  step({ title: pick ? 'Which one is it?' : `“${words}”`, load, draw });
 }
-function chapters(m) {
-  let season;
-  const load = async () => {
-    const x = await getJson(`${TITLES}/meta/series/${m.id}.json`);
-    return list(x.meta && x.meta.videos)
-      .map(y => ({
-        s: num(y.season),
-        e: num(y.episode ?? y.number),
-        name: str(y.name || y.title, 150),
-        on: Date.parse(y.released),
-      }))
-      .filter(y => y.e > 0 && !(y.on > Date.now()))
-      .sort((a, b) => a.s - b.s || a.e - b.e);
-  };
-  const draw = all => {
-    const seasons = [...new Set(all.map(y => y.s))].sort((a, b) => (a || 1e6) - (b || 1e6)); // specials last
-    if (!seasons.includes(season)) season = seasons[0];
-    $('iload').textContent = all.length ? 'Pick an episode.' : 'No episodes are listed for this one.';
-    chips(
-      seasons.map(s => [s, s ? `Season ${s}` : 'Specials']),
-      season,
-      s => {
-        season = s;
-        draw(all);
-      },
-    );
-    $('ieps').replaceChildren(
-      ...all
-        .filter(y => y.s === season)
-        .map(y =>
-          make(
-            'div',
-            { className: 'ep' },
-            make(
-              'button',
-              { onclick: () => sources(m, `${m.id}:${y.s}:${y.e}`, `${m.name}, S${y.s} E${y.e}`, y) },
-              make('b', { textContent: y.e }),
-              make('span', { dir: 'auto', textContent: y.name || `Episode ${y.e}` }),
-            ),
-          ),
-        ),
-    );
-  };
-  step({ title: m.name, load, draw });
-}
+const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
 function chips(of, now, pick) {
-  $('ibtns').replaceChildren(
+  $('ichips').replaceChildren(
     ...of.map(([k, text]) => {
       const b = make('button', { className: 'chip', textContent: text, onclick: () => pick(k) });
       b.setAttribute('aria-pressed', k === now);
@@ -152,8 +131,7 @@ function chips(of, now, pick) {
   );
 }
 
-/* the versions the addons know, best for a phone first */
-const addons = () => list(mem.addons).filter(a => a && /^https?:\/\//.test(a.url));
+/* the versions the addons know, the most shared first */
 const SIZES = { KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 };
 function version(x) {
   const words = `${str(x.name, 200)}\n${str(x.title || x.description, 600)}`,
@@ -162,11 +140,12 @@ function version(x) {
     q = /\b(2160|1440|1080|720|576|480|360)[pi]\b/i.exec(words),
     size = /(\d+(?:[.,]\d+)?)\s*([KMGT]B)\b/i.exec(words),
     seeds = /(?:👤|👥|🌱|seeders?:?)\s*(\d+)/iu.exec(words);
-  const trackers = list(x.sources)
+  const trackers = many(x.sources)
     .filter(t => /^tracker:(udp|https?):\/\//.test(t))
     .slice(0, 8)
     .map(t => '&tr=' + encodeURIComponent(t.slice(8)));
   return {
+    hash: x.infoHash.toLowerCase(),
     uri: `magnet:?xt=urn:btih:${x.infoHash.toLowerCase()}&dn=${encodeURIComponent((file || first).slice(0, 150))}${trackers.join('')}`,
     i: Number.isInteger(x.fileIdx) ? x.fileIdx : null,
     name: first || file || 'No name',
@@ -178,164 +157,107 @@ function version(x) {
   };
 }
 const QUALITY = [
+  ['all', 'All', () => true],
+  [2160, '4K', q => q > 1080],
   [1080, '1080p', q => q === 1080],
   [720, '720p', q => q === 720],
   [480, 'Smaller', q => q > 0 && q < 720],
-  [2160, '4K', q => q > 1080],
   [0, 'Other', q => !q],
 ];
-function sources(m, id, title, episode) {
-  let shown;
-  const load = async () => {
-    const from = addons();
-    if (!from.length) return null;
-    const got = await Promise.allSettled(
-      from.map(a => getJson(`${a.url}/stream/${m.type}/${id}.json${a.query || ''}`)),
+const rank = x => (x.seeds === null ? 0.5 : x.seeds); // unknown comes after everything shared, and before what nobody shares
+const asked2 = new Map(); // answers, kept for ten minutes
+async function versionsOf(t, want) {
+  await checkAddons();
+  const from = usable();
+  if (!addons().length) return null;
+  if (!from.length) throw { plain: 'Your addons don’t answer right now.' };
+  const id = want ? `${t.id}:${want.s}:${want.e}` : t.id,
+    key = id + from.map(a => a.url);
+  const had = asked2.get(key);
+  if (had && Date.now() - had.on < 6e5) return had;
+  const got = await Promise.allSettled(from.map(a => getJson(`${a.url}/stream/${t.type}/${id}.json${a.query || ''}`))),
+    bad = from.filter((_, i) => got[i].status !== 'fulfilled').map(a => a.name);
+  if (bad.length === from.length)
+    throw { plain: `${bad.join(' and ')} didn’t answer. It may be down or blocking this app.` };
+  const all = got.flatMap(g => many(g.value && g.value.streams)).filter(x => x && typeof x === 'object'),
+    seen = new Set();
+  const items = all
+    .filter(x => /^[a-f0-9]{40}$/i.test(x.infoHash))
+    .map(version)
+    .filter(x => !seen.has(x.hash + x.i) && seen.add(x.hash + x.i))
+    .sort((a, b) => rank(b) - rank(a));
+  const x = { on: Date.now(), items, bad, links: all.filter(x => !x.infoHash && x.url).length };
+  if (!bad.length) asked2.set(key, x);
+  return x;
+}
+// state.shown is the kind you filtered on.
+function drawVersions(t, want, data, state) {
+  if (!data) return needAddon();
+  const { items, bad, links } = data,
+    groups = QUALITY.filter(g => items.some(x => g[2](x.quality)));
+  const notes = [];
+  if (!items.length)
+    notes.push(
+      links
+        ? 'This addon only gave direct links. Movie Date needs torrents, so that you can both watch.'
+        : 'Your addons don’t have this one.',
     );
-    const bad = from.filter((_, i) => got[i].status !== 'fulfilled').map(a => a.name);
-    if (bad.length === from.length)
-      throw { plain: `${bad.join(' and ')} didn’t answer. It may be down or blocking this app.` };
-    const all = got.flatMap(g => list(g.value && g.value.streams)).filter(x => x && typeof x === 'object'),
-      seen = new Set();
-    const items = all
-      .filter(x => /^[a-f0-9]{40}$/i.test(x.infoHash))
-      .map(version)
-      .filter(x => !seen.has(x.uri.slice(20, 60) + x.i) && seen.add(x.uri.slice(20, 60) + x.i));
-    return { items, bad, links: all.filter(x => !x.infoHash && x.url).length };
-  };
-  const draw = data => {
-    if (!data) return needAddon();
-    const { items, bad, links } = data,
-      groups = QUALITY.filter(g => items.some(x => g[2](x.quality)));
-    // Starts with the first kind that someone is sharing.
-    if (shown === undefined)
-      shown = (groups.find(g => items.some(x => g[2](x.quality) && x.seeds !== 0)) || groups[0] || [])[0];
-    const notes = [];
-    if (!items.length)
-      notes.push(
-        links
-          ? 'This addon only gave direct links. Movie Date needs torrents, so that you can both watch.'
-          : 'Your addons don’t have this one.',
-      );
-    if (bad.length) notes.push(`${bad.join(' and ')} didn’t answer.`);
-    if (phoneData && items.length) notes.push('You’re on mobile data, so mind the size.');
-    $('iload').textContent = notes.join(' ');
-    $('iload').hidden = !notes.length;
-    chips(groups, shown, k => {
-      shown = k;
-      draw(data);
+  if (bad.length) notes.push(`${bad.join(' and ')} didn’t answer.`);
+  if (phoneData && items.length) notes.push('You’re on mobile data, so mind the size.');
+  $('iload').textContent = notes.join(' ');
+  $('iload').hidden = !notes.length;
+  if (!groups.some(g => g[0] === state.shown)) state.shown = 'all';
+  if (groups.length > 2)
+    chips(groups, state.shown, k => {
+      state.shown = k;
+      drawVersions(t, want, data, state);
     });
-    const test = (QUALITY.find(g => g[0] === shown) || [])[2];
-    const here = items.filter(x => test && test(x.quality)).sort((a, b) => (a.seeds === 0) - (b.seeds === 0));
-    $('ieps').replaceChildren(
-      ...here.slice(0, 60).map(x => {
+  const test = QUALITY.find(g => g[0] === state.shown)[2],
+    last = want && +store.get('moviedate:quality:' + t.id);
+  $('ieps').replaceChildren(
+    ...items
+      .filter(x => test(x.quality))
+      .slice(0, 80)
+      .map(x => {
         const facts = [
           x.size ? gb(x.size) : '',
           x.seeds === null ? '' : x.seeds ? `${x.seeds} sharing` : 'Nobody sharing',
         ];
-        const b = make(
-          'button',
-          { onclick: () => step({ uri: x.uri, i: x.i, episode }) },
-          make('span', { dir: 'auto', textContent: x.name }),
-          make('small', { textContent: facts.filter(Boolean).join('\n') }),
+        if (last && x.quality === last) facts.push('Like last time');
+        const go = () => {
+          if (want && x.quality) store.set('moviedate:quality:' + t.id, x.quality);
+          step({ uri: x.uri, i: x.i, want, tt: t });
+        };
+        return make(
+          'div',
+          { className: 'ep' },
+          make(
+            'button',
+            { onclick: go },
+            make('span', { dir: 'auto', textContent: x.name }),
+            make('small', { textContent: facts.filter(Boolean).join('\n') }),
+          ),
         );
-        return make('div', { className: 'ep' }, b);
       }),
-    );
-  };
-  step({ title, load, draw });
+  );
+}
+function sources(t, want) {
+  const state = {};
+  step({
+    title: want ? `${t.name}, S${want.s} E${want.e}` : t.name,
+    load: async () => ({ x: await versionsOf(t, want) }),
+    draw: ({ x }) => drawVersions(t, want, x, state),
+  });
 }
 function needAddon() {
   $('iload').textContent =
-    'Where should Movie Date look? Paste the address of a Stremio addon that finds torrents. You only do this once.';
-  $('ieps').replaceChildren(addonBox(showStep));
-}
-
-/* adding and removing addons, also in Settings */
-function addonBox(done) {
-  const input = make('input', {
-    type: 'text',
-    placeholder: 'https://…/manifest.json',
-    autocomplete: 'off',
-    autocapitalize: 'none',
-    spellcheck: false,
-    ariaLabel: 'Addon address',
-  });
-  input.setAttribute('inputmode', 'url');
-  const b = make('button', { className: 'main', textContent: 'Add' }),
-    says = make('p', { textContent: '' }),
-    form = make('div', { className: 'addon' }, make('div', {}, input, b), says);
-  says.setAttribute('role', 'status');
-  b.type = 'button'; // not a form, because Settings already is one
-  input.onkeydown = e => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    b.click();
-  };
-  b.onclick = async () => {
-    if (b.disabled || !input.value.trim()) return;
-    b.disabled = true;
-    says.textContent = 'Checking…';
-    try {
-      const a = await addAddon(input.value);
-      toast(`${a.name} added`);
-      done();
-    } catch (e) {
-      says.textContent = (e && e.plain) || 'No addon answered there. Check the address.';
-    }
-    b.disabled = false;
-  };
-  return form;
-}
-async function addAddon(text) {
-  let u;
-  try {
-    u = new URL(
-      text
-        .trim()
-        .replace(/^stremio:\/\//i, 'https://')
-        .replace(/^(?!https?:\/\/)/i, 'https://'),
-    );
-  } catch {
-    throw { plain: 'That isn’t a web address.' };
-  }
-  const url = u.origin + u.pathname.replace(/\/(manifest\.json|configure)?\/*$/, ''),
-    x = await getJson(`${url}/manifest.json${u.search}`);
-  if (!x || !x.id || !list(x.resources).some(r => r === 'stream' || (r && r.name === 'stream')))
-    throw { plain: 'That addon doesn’t find movies to play.' };
-  const a = { url, query: u.search, name: str(x.name, 60) || u.host };
-  if (addons().length >= 5 && !addons().some(o => o.url === url))
-    throw { plain: 'Five addons is the most. Remove one first.' };
-  mem.addons = [...addons().filter(o => o.url !== url), a];
-  keep('addons');
-  return a;
-}
-const addonRows = () => [
-  make('h3', { textContent: 'Search' }),
-  make('p', {
-    textContent: 'Stremio addons that Movie Date asks when you search for a title. They stay on this device.',
-  }),
-  ...addons().map(a =>
-    make(
-      'div',
-      { className: 'us' },
-      make('span', { textContent: a.name }),
-      make('small', { textContent: new URL(a.url).host }),
-      make('button', {
-        type: 'button',
-        textContent: 'Remove',
-        onclick: () => {
-          mem.addons = addons().filter(o => o.url !== a.url);
-          keep('addons');
-          drawSettings();
-        },
-      }),
-    ),
-  ),
-];
-if (canSearch) {
-  $('mform').firstElementChild.textContent = 'Find a movie or show';
-  $('magnet').placeholder = 'Type a title, or paste a link';
-  $('mform').querySelector('button').textContent = 'Go';
-  $('magnet').setAttribute('enterkeyhint', 'search');
+    'Where should Movie Date look? Paste the address of a Stremio addon that finds torrents. One of you does this once.';
+  $('iload').hidden = false;
+  $('ieps').replaceChildren(
+    addonBox(() => {
+      const s = steps[steps.length - 1];
+      if (s) s.data = null;
+      showStep();
+    }),
+  );
 }

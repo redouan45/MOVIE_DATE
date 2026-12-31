@@ -151,7 +151,7 @@ $('mform').onsubmit = e => {
   if (x) {
     $('magnet').value = '';
     $('magnet').blur();
-    if (canSearch && !/^magnet:/i.test(x)) search(x);
+    if (!/^magnet:/i.test(x)) search(x);
     else look(x);
   }
 };
@@ -159,12 +159,8 @@ $('mform').onsubmit = e => {
 async function look(uri, from) {
   if (!from) steps = [];
   const n = ++looks;
-  sheet = null;
-  $('ititle').textContent = 'Opening the link…';
-  $('iload').textContent = 'Looking for people sharing this…';
-  $('iload').hidden = false;
-  $('ibtns').replaceChildren();
-  $('ieps').replaceChildren();
+  sheet = page = null;
+  blank('Opening the link…', 'Looking for people sharing this…');
   setView('info');
   $('infov').scrollTop = 0;
   const tick = setInterval(async () => {
@@ -180,6 +176,8 @@ async function look(uri, from) {
     const p = pack && pack.hash === hash(uri) ? pack : await fetchLink(uri);
     if (n === looks) {
       sheet = p;
+      if (from?.tt) p.tt = from.tt; // so what's opened from here belongs to that title
+      if (from?.want) p.wants = from.want;
       wanted = from || null;
       drawSheet();
     }
@@ -234,7 +232,7 @@ function drawSheet() {
   const hit =
     wanted &&
     (p.vids.find(f => f.i === wanted.i) ||
-      (wanted.episode && p.vids.find(f => f.s === wanted.episode.s && f.e === wanted.episode.e)));
+      (wanted.want && p.vids.find(f => f.s === wanted.want.s && f.e === wanted.want.e)));
   const next = mem.recent.find(r => r.hash === p.hash),
     to = !hit && next && (next.end ? next.next : { i: next.i, ep: next.ep });
   $('iload').textContent =
@@ -321,6 +319,7 @@ function episodes(box, p, pick, get) {
 }
 // ---- opening something to watch. With "theirs" we're joining the partner's choice; without it, it's ours and they follow.
 async function open(uri, i, theirs) {
+  page = null;
   if (/^movie-file:/.test(uri)) return watchFile(hash(uri), theirs);
   if (pack?.hash === hash(uri) && chosen === i && (ready || busy)) return setView('watch');
   if (S.playing && ready) commit(false, here());
@@ -365,6 +364,8 @@ async function episode(f, theirs, auto) {
   note('');
   sendInfo();
   if (view !== 'watch') setView('watch');
+  tieLink(pack, f);
+  delete pack.wants;
   const n = job;
   await openTorrent(f).catch(e => {
     if (n + 1 === job || n === job) fail(e);

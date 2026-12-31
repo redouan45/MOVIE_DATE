@@ -34,6 +34,7 @@ function planAdd(p, f) {
     at: Date.now(),
   };
   mem.plan = [...mem.plan.filter(y => y.k !== x.k), x];
+  tieLink(p, f);
   keep('plan');
   send({ t: 'plan', list: [x] });
   dl(x, true);
@@ -109,6 +110,7 @@ function watchAdd(p) {
       at: Date.now(),
     };
   mem.watch = [x, ...mem.watch.filter(y => y.k !== k)].slice(0, 80);
+  tieLink(p, single ? p.vids[0] : null);
   keep('watch');
   send({ t: 'watch', list: [x] });
   homeTab = x.tv ? 'series' : 'movies';
@@ -155,7 +157,7 @@ function watchGot(list) {
     homeTab = watchIsSeries(fresh) ? 'series' : 'movies';
     toast(`${them.name} saved ${fresh.title} for later`);
   }
-  if (view === 'home') drawHome();
+  drawHome();
 }
 const openWatch = x => (x.single ? open(x.uri, x.i) : look(x.uri));
 const outHist = x => ({
@@ -245,7 +247,7 @@ function histGot(list) {
     }
   }
   keep('history');
-  if (view === 'home') drawHome();
+  drawHome();
 }
 function savePref(k, val) {
   if (!pack) return;
@@ -273,7 +275,7 @@ function took(d) {
     phone?.busy(left.length > 0 || !!d.copying);
   } catch {}
   if (d.trouble && left.length) note(d.trouble);
-  if (view === 'home') drawHome();
+  drawHome();
 }
 setInterval(async () => {
   if (!helper || (!local.size && !live().length && !(cfg.library && view === 'home'))) return;

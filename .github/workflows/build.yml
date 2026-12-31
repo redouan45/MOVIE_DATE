@@ -59,6 +59,7 @@ jobs:
       - run: npm install --no-save playwright && npx playwright install webkit
       - run: test/mac.sh
       - run: npm run build && MAKING=safari FFMPEG="/Applications/Movie Date.app/Contents/MacOS/ffmpeg" node test/stickers.js
+      - run: MAKING=safari node test/home.js
         if: always()
   mac-update:
     needs: mac

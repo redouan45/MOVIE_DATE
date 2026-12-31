@@ -1,4 +1,4 @@
-// Searching by title on a phone, with a pretend title list and pretend addons, up to playing what was found.
+// Searching by title, on a phone and a computer, with a pretend title list and pretend addons, up to playing what was found.
 // npm run build, then: node test/search.js [folder for pictures of the screens]
 const http = require('http'),
   fs = require('fs'),
@@ -38,6 +38,10 @@ http
     '/catalog/series/top/search=nothing.json': { metas: [] },
     '/meta/series/tt2.json': {
       meta: {
+        name: 'Some Show',
+        imdbRating: '8.1',
+        genres: ['Drama'],
+        description: 'A show.',
         videos: [
           { season: 0, episode: 1, name: 'Extra' },
           { season: 2, episode: 1, name: 'Later', released: '2099-01-01' },
@@ -60,6 +64,7 @@ http
           fileIdx: second,
           sources: [tracker, 'dht:' + seed.hash, 'tracker:file:///etc/passwd'],
         },
+        { name: 'X', title: 'Unknown sharing\n💾 1 GB', infoHash: other(4) },
         { name: 'direct', url: 'https://example.com/x.mp4' },
         { name: 'bad', infoHash: 'zz' },
         null,
@@ -80,6 +85,7 @@ http
       ([host, phone]) => {
         window.PEER_CONFIG = { host: '127.0.0.1', port: 9, secure: false };
         window.TITLE_SEARCH = host;
+        window.POSTERS = host + '/poster';
         if (phone) window.MovieDatePhone = { ask: () => true, busy() {}, found() {}, metered: () => false };
       },
       [HOST, phone],
@@ -90,10 +96,9 @@ http
   const picture = (page, name) => process.argv[2] && page.screenshot({ path: path.join(process.argv[2], name) });
 
   const computer = await visit(false);
-  ok(
-    'computers still ask for a link',
-    (await computer.getAttribute('#magnet', 'placeholder')) === 'Paste a magnet link',
-  );
+  await computer.fill('#magnet', 'some & thing');
+  await computer.press('#magnet', 'Enter');
+  ok('computers search too', await until(async () => /Some Show/.test(await computer.innerText('#ieps')), 8));
   await computer.context().close();
 
   const page = await visit(true);
@@ -114,9 +119,10 @@ http
   ok('leaves out what isn’t a title', (await page.locator('#ieps .ep').count()) === 2);
   await page.getByText('Some Show').click();
   ok('lists the episodes in order', await says('#ieps', /The first one[\s\S]*The second one/));
+  ok('with its details', await says('#ifacts', /★ 8\.1 · Drama/));
   ok(
     'not the ones still to come',
-    !/Season 2/.test(await page.innerText('#ibtns')) && /Specials/.test(await page.innerText('#ibtns')),
+    !/Season 2/.test(await page.innerText('#ichips')) && /Season 1\s+Specials/.test(await page.innerText('#ichips')),
   );
   await page.getByText('The second one').click();
   ok('asks once where to look', await says('#iload', /Paste the address/));
@@ -131,14 +137,19 @@ http
   await add(HOST + '/key123/configure');
   ok('then shows what it found', await says('#ieps', /Some Show S01 720p/));
   await picture(page, 'versions.png');
-  const row = await page.innerText('#ieps .ep >> nth=0');
+  const order = async () => (await page.locator('#ieps .ep').allInnerTexts()).map(x => x.split('\n')[0]).join(', ');
   ok(
-    'starts with a kind someone shares, those first',
-    /1 sharing/.test(row) && /5 MB/.test(row),
-    row.replace(/\n/g, ' | '),
+    'the most shared first, then unknown, then nobody',
+    (await order()) === 'Some Show 2160p, Some Show S01 720p, Unknown sharing, Some Show 1080p, Nobody has this',
+    await order(),
   );
-  const kinds = await page.innerText('#ibtns');
-  ok('the other kinds are a tap away', /1080p/.test(kinds) && /4K/.test(kinds) && !/Other/.test(kinds));
+  const kinds = await page.innerText('#ichips');
+  ok(
+    'every kind is a tap away',
+    /All/.test(kinds) && /1080p/.test(kinds) && /4K/.test(kinds) && !/Smaller/.test(kinds),
+  );
+  await page.locator('#ichips').getByText('720p').click();
+  ok('and keeps that order', (await order()) === 'Some Show S01 720p, Nobody has this', await order());
   await page.getByText('Some Show S01 720p').click();
   const main = page.locator('#ibtns .main');
   await main.waitFor({ timeout: 30000 });
@@ -157,6 +168,7 @@ http
   await back();
   await page.getByText('Some Show').click();
   await page.getByText('The second one').click();
+  ok('marks the kind you took last time', await says('#ieps', /5 MB\s+1 sharing\s+Like last time/));
   await page.getByText('Some Show S01 720p').click();
   await main.click({ timeout: 30000 });
   const playing = () => page.evaluate(() => v.videoWidth > 0 && v.readyState >= 2);
@@ -165,6 +177,11 @@ http
     const m = await engine.get('memory');
     return m.addons.length && m;
   }, 5);
+  const tied = await until(async () => {
+    const m = await engine.get('memory');
+    return m.titles.some(t => t.id === 'tt2') && m.ids.some(x => x.h === seed.hash && x.eps['1:2'] === second);
+  }, 5);
+  ok('the show is now in Series, and knows where that episode is', tied);
   ok('remembers the addon', memory.addons.length === 1 && memory.addons[0].url === HOST + '/key123');
   const uri = await page.evaluate(() => document.documentElement.innerHTML.includes('/etc/passwd'));
   ok('ignores odd trackers', !uri);
@@ -183,7 +200,7 @@ http
   await page.getByText('Good Addon').scrollIntoViewIfNeeded();
   await picture(page, 'settings.png');
   await page.locator('#setl .us', { hasText: 'Good Addon' }).getByText('Remove').click();
-  ok('Settings can remove it', await until(async () => !(await engine.get('memory')).addons.length, 4));
+  ok('Settings can remove it', await until(async () => (await engine.get('memory')).addons.every(a => a.gone), 4));
   await page.locator('#set .addon input').fill(HOST + '/key123/manifest.json');
   await page.locator('#set .addon input').press('Enter');
   const again = async () => (await page.isVisible('#set')) && /Good Addon/.test(await page.innerText('#setl'));

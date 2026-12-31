@@ -1,15 +1,16 @@
 /* ---------- reading titles, seasons and episodes out of file names ---------- */
 // Reads "S01E02", "1x02", "Season 1/02 - Title", "Episode 2" and similar out of a file's path.
-const tidy = x =>
-  x
-    .replace(
-      /[ ._([-]*(?<![a-z0-9])(2160p|1080[pi]|720p|480p|4k|uhd|web[ ._-]?(dl|rip)?|blu[ ._-]?ray|b[dr]rip|dvd(rip)?|hdtv|[xh][ ._]?26[45]|hevc|xvid|repack|proper|multi)(?![a-z0-9]).*$/i,
-      '',
-    )
+// No "look behind" in patterns on this page: Safari before 16.4 can't read them, and then nothing works.
+const QUALITY_WORDS =
+  /(^|[^a-z0-9])(2160p|1080[pi]|720p|480p|4k|uhd|web[ ._-]?(dl|rip)?|blu[ ._-]?ray|b[dr]rip|dvd(rip)?|hdtv|[xh][ ._]?26[45]|hevc|xvid|repack|proper|multi)(?![a-z0-9]).*$/i;
+const tidy = x => {
+  const m = QUALITY_WORDS.exec(x);
+  return (m ? (x.slice(0, m.index) + m[1]).replace(/[ ._([-]+$/, '') : x)
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/[._]+/g, ' ')
     .replace(/^[\s-]+|[\s-]+$/g, '')
     .replace(/\s+/g, ' ');
+};
 function parse(f) {
   const base = f.name.replace(/\.\w+$/, ''),
     dir = f.path.slice(0, -f.name.length);

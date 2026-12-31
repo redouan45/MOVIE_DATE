@@ -38,7 +38,8 @@ const nap = ms => new Promise(r => setTimeout(r, ms));
   await g.goto('http://localhost:8798/');
   let good = 1;
   try {
-    await g.locator('#movies').getByText('Watch', { exact: true }).click({ timeout: 20000 });
+    await g.locator('#movies .card button').first().click({ timeout: 20000 });
+    await g.locator('#ibtns').getByText('Watch', { exact: true }).click({ timeout: 20000 });
     await g.waitForFunction('v.readyState >= 2', null, { timeout: 30000 });
     await g.click('#big');
     await nap(5000);

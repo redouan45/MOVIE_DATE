@@ -36,10 +36,12 @@ function pretendPhone() {
   await page.waitForSelector('#ibtns .main');
   ok('says you’re on mobile data', /on mobile data/.test(await page.innerText('#iload')));
   await page.getByText('Download for later').click();
+  await page.locator('#movies .card').first().click();
   ok(
     'downloads for later wait for Wi-Fi',
-    await until(async () => /waits for Wi-Fi/.test(await page.innerText('#movies')), 8),
+    await until(async () => /waits for Wi-Fi/.test(await page.innerText('#iload')), 8),
   );
+  await page.click('#home');
   await page.evaluate(() => {
     window.test.mobile = false;
   });
