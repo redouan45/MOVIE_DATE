@@ -10,11 +10,12 @@ state() { for i in $(seq 60); do curl -s -m 2 $API/update | grep -q "$1" && retu
 count() { pgrep -f 'Movie Date.app/Contents/MacOS/Movie Date' | wc -l | tr -d ' '; }
 hdiutil attach -quiet -nobrowse dl/MovieDate-Mac.dmg; cp -R "/Volumes/Movie Date/Movie Date.app" "$W/app/"; cp -R "$W/app/Movie Date.app" /Applications/; hdiutil detach -quiet "/Volumes/Movie Date"
 OLD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$A/Contents/Info.plist")
+FULL=$OLD; [[ $OLD = *.*.* ]] || FULL=$OLD.0 # as it is in the engine: 3.1 is 3.1.0 there
 
 # make <file> <version> [what to change]: a disk image like the real one
 make() {
   rm -rf "$W/s"; mkdir "$W/s"; cp -R "$W/app/Movie Date.app" "$W/s/"; local a="$W/s/Movie Date.app"
-  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $2" "$a/Contents/Info.plist"; sed -i '' "s/version: \"$OLD.0\"/version: \"$2.0\"/" "$a/Contents/Resources/app/helper.cjs"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $2" "$a/Contents/Info.plist"; sed -i '' "s/version: \"$FULL\"/version: \"$2.0\"/" "$a/Contents/Resources/app/helper.cjs"
   [ "$3" = stranger ] && /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.example.other' "$a/Contents/Info.plist"
   [ "$3" = broken ] && { printf '#!/bin/bash\nexit 1\n' > "$a/Contents/MacOS/node"; codesign --force -s - "$a/Contents/MacOS/node"; }
   codesign --force -s - "$a"; [ "$3" = changed ] && echo "// changed after signing" >> "$a/Contents/Resources/app/helper.cjs"
