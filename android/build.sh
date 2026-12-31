@@ -4,7 +4,7 @@ set -e; cd "$(dirname "$0")"; V=$(realpath ../vendor); JAR=${ANDROID_JAR:-/usr/l
 : "${KEYSTORE:?Set KEYSTORE to the signing key}" "${KEYPASS:?Set KEYPASS to its password}"; export KEYPASS
 JH=$(dirname $(dirname $(readlink -f $(which javac))))
 rm -rf ./out; mkdir -p out/{gen,cls,dex,stub} assets ../out
-cp ../dist/helper.cjs assets/; sed 's/so your computer is converting it live/so this phone is converting it live/' ../dist/index.html > assets/index.html
+cp ../dist/helper.cjs assets/; sed 's/so your computer is converting it live/so this device is converting it live/' ../dist/index.html > assets/index.html
 aapt package -f -m -J out/gen -M AndroidManifest.xml -S res -I $JAR
 javac -nowarn -source 8 -target 8 -bootclasspath $JAR -d out/cls $(find src out/gen -name '*.java') 2>&1 | grep -v -i 'warning\|JAVA_TOOL' || true
 dalvik-exchange --dex --min-sdk-version=24 --output=out/dex/classes.dex out/cls 2>&1 | grep -v JAVA_TOOL || true
