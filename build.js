@@ -26,6 +26,7 @@ const PAGE = [
   'sync',
   'memory',
   'movies',
+  'search',
   'titles',
   'lists',
   'home',

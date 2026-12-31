@@ -277,6 +277,7 @@ function drawSettings() {
   ];
   $('setl').replaceChildren(
     ...(room ? us : []),
+    ...(canSearch ? [...addonRows(), addonBox(drawSettings)] : []),
     make('h3', { textContent: 'Playback on this device' }),
     pre,
     ...rows,

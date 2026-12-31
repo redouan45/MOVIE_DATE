@@ -679,6 +679,41 @@ progress.full::-moz-progress-bar {
 .ep > button[aria-current] small {
   color: #6d3a40;
 }
+.ep .art {
+  flex: none;
+  width: 44px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--up);
+}
+#infov .ep small {
+  white-space: pre-line;
+}
+#ibtns .chip {
+  border-radius: 99px;
+  min-height: 44px;
+  padding: 0 16px;
+}
+#ibtns .chip[aria-pressed='true'] {
+  background: var(--light);
+  color: #33101a;
+}
+.addon div {
+  display: flex;
+  gap: 8px;
+}
+.addon input {
+  flex: 1;
+  min-width: 0;
+  background: var(--light);
+  color: #33101a;
+}
+.addon p {
+  min-height: 22px;
+  margin: 8px 0 0;
+  color: var(--dim);
+}
 .ep .get {
   width: 52px;
   padding: 0;

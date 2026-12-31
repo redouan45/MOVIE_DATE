@@ -54,6 +54,7 @@ let mem = {
   history: [],
   prefs: {},
   stickers: [],
+  addons: [],
   dl: {},
   lib: {},
   place: '',

@@ -58,6 +58,7 @@ window.goBack = () => {
     showMode();
   } else if (!$('stks').hidden && $('stks').offsetParent) showStickers(false);
   else if ($('app').classList.contains('chat')) $('shut').click();
+  else if (searchBack()) return true;
   else if (view !== 'home' && !$('app').hidden) $('home').click();
   else return false;
   return true;
@@ -149,10 +150,14 @@ $('mform').onsubmit = e => {
   const x = $('magnet').value.trim();
   if (x) {
     $('magnet').value = '';
-    look(x);
+    $('magnet').blur();
+    if (canSearch && !/^magnet:/i.test(x)) search(x);
+    else look(x);
   }
 };
-async function look(uri) {
+// from: the search it came from, with the file to start with. The other person only ever gets the link.
+async function look(uri, from) {
+  if (!from) steps = [];
   const n = ++looks;
   sheet = null;
   $('ititle').textContent = 'Opening the link…';
@@ -175,18 +180,20 @@ async function look(uri) {
     const p = pack && pack.hash === hash(uri) ? pack : await fetchLink(uri);
     if (n === looks) {
       sheet = p;
+      wanted = from || null;
       drawSheet();
     }
   } catch (e) {
     if (n === looks) {
       $('ititle').textContent = 'That didn’t open';
       $('iload').textContent = e.message || 'Check that the Movie Date program is still running.';
-      $('ibtns').replaceChildren(make('button', { textContent: 'Try again', onclick: () => look(uri) }));
+      $('ibtns').replaceChildren(make('button', { textContent: 'Try again', onclick: () => look(uri, from) }));
     }
   } finally {
     clearInterval(tick);
   }
 }
+let wanted = null;
 function drawSheet() {
   const p = sheet;
   if (!p) return;
@@ -224,11 +231,18 @@ function drawSheet() {
     $('ieps').replaceChildren();
     return;
   }
+  const hit =
+    wanted &&
+    (p.vids.find(f => f.i === wanted.i) ||
+      (wanted.episode && p.vids.find(f => f.s === wanted.episode.s && f.e === wanted.episode.e)));
   const next = mem.recent.find(r => r.hash === p.hash),
-    to = next && (next.end ? next.next : { i: next.i, ep: next.ep });
+    to = !hit && next && (next.end ? next.next : { i: next.i, ep: next.ep });
   $('iload').textContent =
     `${p.vids.length} ${numbered(p) ? 'episodes' : 'videos'}. Tap one to watch it, or the arrow to download it for later.${phoneData ? ' You’re on mobile data.' : ''}`;
   $('ibtns').replaceChildren(
+    ...(hit
+      ? [make('button', { className: 'main', textContent: `Watch ${label(hit)}`, onclick: () => open(p.uri, hit.i) })]
+      : []),
     ...(to
       ? [
           make('button', {

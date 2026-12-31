@@ -2,6 +2,10 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.13 (31 December 2026), Android
+- Search by title. Pick a movie or an episode, then one of the versions on offer. You add the address of a Stremio addon once; it stays on this device
+- Not on Windows and Mac yet. Your partner can watch along with 2.12 or older
+
 ## 2.12 (30 December 2026), Windows, Mac and Android
 - Your own stickers: make them from a GIF, a short video or a picture, up to 3 seconds long. The button is next to the reactions
 - The background can be taken away: plain colours, green screens, and backgrounds that stand still
