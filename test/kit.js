@@ -81,6 +81,19 @@ function introduce(port) {
   web.listen(port, '127.0.0.1');
 }
 
+// The page keeps its insides to itself, so the test's own copy gets a way in: page.inside() is evaluate() with everything in reach.
+// The browser needs LocalNetworkAccessChecks off, as it takes a changed page for one from elsewhere.
+async function wayIn(page, url) {
+  await page.route(url, async r => {
+    const got = await r.fetch(),
+      html = await got.text(),
+      end = html.lastIndexOf('}\n</script>');
+    const body = `${html.slice(0, end)};window.look2=(f,a)=>eval('('+f+')')(a);${html.slice(end)}`;
+    await r.fulfill({ response: got, body });
+  });
+  page.inside = (f, a) => page.evaluate(([f, a]) => window.look2(f, a), [String(f), a]);
+}
+
 // One Movie Date engine with its own folder, so several can run side by side.
 class Engine {
   constructor(port, env = {}, dir = temp()) {
@@ -122,4 +135,4 @@ class Engine {
   }
 }
 
-module.exports = { nap, ok, until, temp, makeFilm, share, introduce, Engine };
+module.exports = { nap, ok, until, temp, makeFilm, share, introduce, wayIn, Engine };

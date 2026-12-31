@@ -48,7 +48,7 @@ async function lookForUpdate() {
     return;
   }
   offer = { version, url: file.browser_download_url, size: file.size, hash: file.digest };
-  Object.assign(update, { latest: version, url: offer.url, itself: !!APP });
+  Object.assign(update, { latest: version, url: offer.url, itself: !!APP || TV });
   let bad = '';
   try {
     bad = fs.readFileSync(path.join(UPDATES, 'failed'), 'utf8').trim();
@@ -66,36 +66,54 @@ const run = (cmd, ...args) =>
   new Promise((ok, no) =>
     require('child_process').execFile(cmd, args, (e, out) => (e ? no(e) : ok(String(out).trim()))),
   );
-// Downloads the new Mac app, checks it, and leaves it next to this one. The menu bar app then swaps them.
+// Downloads the new version and compares it with the fingerprint GitHub gives.
+async function download(to) {
+  const { url, size, hash } = offer;
+  if (!/^sha256:[a-f0-9]{64}$/.test(hash || '')) throw Error('GitHub lists no fingerprint for it.');
+  fs.mkdirSync(UPDATES, { recursive: true });
+  const sum = crypto.createHash('sha256');
+  let n = 0;
+  await require('stream/promises').pipeline(
+    await get(url),
+    async function* (parts) {
+      for await (const c of parts) {
+        sum.update(c);
+        n += c.length;
+        if (n > size) throw Error('The file is bigger than it should be.');
+        update.got = n / size;
+        yield c;
+      }
+    },
+    fs.createWriteStream(to),
+  );
+  update.state = 'checking';
+  if ('sha256:' + sum.digest('hex') !== hash) throw Error('The file was damaged on the way.');
+}
+// On a TV: the app then asks Android to install it. Android refuses anything that isn't signed with the same key.
+async function fetchForTv() {
+  const file = path.join(UPDATES, 'MovieDate.apk');
+  Object.assign(update, { state: 'downloading', got: 0, error: '' });
+  try {
+    await download(file);
+    Object.assign(update, { state: 'fetched', file });
+  } catch (e) {
+    console.log('Update:', e.message);
+    fs.rmSync(file, { force: true });
+    Object.assign(update, { state: 'failed', error: e.message });
+  }
+}
+if (TV) fs.rmSync(path.join(UPDATES, 'MovieDate.apk'), { force: true }); // from last time
+// Leaves the new Mac app next to this one. The menu bar app then swaps them.
 async function fetchUpdate() {
-  const { version, url, size, hash } = offer,
+  const { version } = offer,
     dmg = path.join(UPDATES, 'MovieDate-Mac.dmg'),
     disk = path.join(UPDATES, 'disk'),
     fresh = path.join(path.dirname(APP), '.movie-date-new.app');
   Object.assign(update, { state: 'downloading', got: 0, error: '' });
   try {
-    if (!/^sha256:[a-f0-9]{64}$/.test(hash || '')) throw Error('GitHub lists no fingerprint for it.');
     fs.mkdirSync(disk, { recursive: true });
     fs.rmSync(path.join(UPDATES, 'failed'), { force: true });
-    const sum = crypto.createHash('sha256'),
-      from = await get(url),
-      to = fs.createWriteStream(dmg);
-    let n = 0;
-    await require('stream/promises').pipeline(
-      from,
-      async function* (parts) {
-        for await (const c of parts) {
-          sum.update(c);
-          n += c.length;
-          if (n > size) throw Error('The file is bigger than it should be.');
-          update.got = n / size;
-          yield c;
-        }
-      },
-      to,
-    );
-    update.state = 'checking';
-    if ('sha256:' + sum.digest('hex') !== hash) throw Error('The file was damaged on the way.');
+    await download(dmg);
     try {
       fs.accessSync(path.dirname(APP), fs.constants.W_OK);
     } catch {
@@ -127,6 +145,7 @@ async function fetchUpdate() {
 function getUpdate() {
   if (!offer || (update.state && update.state !== 'failed')) return;
   if (APP) return void fetchUpdate();
+  if (TV) return void fetchForTv();
   console.log('Opening', offer.url);
   if (!PHONE) open(offer.url); // a phone opens it itself
 }

@@ -82,8 +82,12 @@ function drawStickers() {
     };
     return b;
   });
-  const none = 'No stickers yet. Make one from a GIF, a short video or a picture.';
-  box.replaceChildren(plus, ...(list.length ? [edit, ...items] : [make('p', { textContent: none })]));
+  const none = `No stickers yet. Make one ${tv ? 'on your phone or computer.' : 'from a GIF, a short video or a picture.'}`;
+  // making one needs a file, and a TV has nowhere to choose it
+  box.replaceChildren(
+    ...(tv ? [] : [plus, ...(list.length ? [edit] : [])]),
+    ...(list.length ? items : [make('p', { textContent: none })]),
+  );
 }
 function askRemove(id) {
   removing = id;

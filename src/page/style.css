@@ -2092,3 +2092,163 @@ aside.drop {
     grid-template-columns: minmax(0, 1fr) 148px;
   }
 }
+
+/* on a TV: larger, clear of the edges (some TVs cut those off), and what's selected has a frame */
+:root.tv {
+  --edge-top: 20px;
+  --edge-right: 40px;
+  --edge-bottom: 24px;
+  --edge-left: 40px;
+}
+.tv body {
+  font-size: 18px;
+}
+.tv #stage.whole {
+  --edge-right: 40px;
+  --edge-left: 40px;
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+}
+.tv :focus {
+  outline: 4px solid #fff;
+  outline-offset: 3px;
+}
+.tv .card button:focus {
+  outline: 0;
+}
+.tv .card button:focus .poster {
+  outline: 4px solid #fff;
+  outline-offset: 3px;
+  transform: scale(1.05);
+}
+.tv #app {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+.tv #top {
+  padding-bottom: 10px;
+}
+.tv #home,
+.tv #clip,
+.tv #full,
+.tv #mute,
+.tv #vol,
+.tv #big i {
+  display: none;
+}
+.tv #app:not([data-view='watch']) #chatbtn {
+  display: grid;
+}
+.tv .wrap {
+  max-width: none;
+  padding: 20px 44px 70px;
+}
+.tv #mform div {
+  gap: 16px;
+}
+.tv #hero {
+  height: 170px;
+}
+.tv .cards {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 24px 20px;
+}
+.tv .item p,
+.tv .two,
+.tv .card p,
+.tv #status,
+.tv #setl small,
+.tv #setl p {
+  font-size: 16px;
+}
+.tv .card h3 {
+  font-size: 17px;
+}
+.tv aside {
+  display: none;
+}
+.tv #app.chat aside {
+  display: flex;
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: 420px;
+  padding: 24px 40px 24px 20px;
+  z-index: 6;
+  box-shadow: 0 0 80px #000;
+}
+.tv .emo button {
+  font-size: 28px;
+}
+.tv #app.chat .emo button {
+  font-size: 22px;
+}
+.tv .row button {
+  width: 52px;
+  height: 48px;
+}
+.tv .row svg {
+  width: 30px;
+  height: 30px;
+}
+.tv .row button:focus,
+.tv .emo button:focus {
+  background: #ffffff40;
+  outline-offset: -2px;
+}
+.tv #clock {
+  font-size: 18px;
+}
+.tv #seek:focus {
+  --h: 9px;
+  outline: 0;
+}
+.tv #sub {
+  font-size: calc(30px * var(--sub, 1));
+}
+.tv #stage.whole.saying #chat {
+  display: flex;
+}
+.tv #stage.whole:not(.idle) #sub {
+  bottom: 176px;
+}
+.tv #stage.whole #big {
+  --below: 150px;
+}
+.tv #big span,
+.tv #big span small {
+  font-size: 18px;
+}
+.tv #bubs {
+  left: 40px;
+  top: 24px;
+  font-size: 20px;
+}
+.tv #stage.whole .pop {
+  right: 40px;
+  bottom: 24px;
+  max-height: calc(100% - 48px);
+}
+.tv #set {
+  width: 780px;
+}
+.tv #setl label,
+.tv .us {
+  grid-template-columns: minmax(0, 1fr) 230px;
+}
+#pick {
+  width: min(440px, calc(100% - 20px));
+  max-height: calc(100% - 40px);
+  overflow-y: auto;
+  padding: 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--seat);
+  color: var(--light);
+}
+#pick::backdrop {
+  background: #000a;
+}
+#pick h2 {
+  font-size: 25px;
+  margin-bottom: 12px;
+}

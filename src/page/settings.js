@@ -61,7 +61,7 @@ const FIELDS = [
   [
     'conns',
     'Connections',
-    'More can find the movie faster. Fewer is easier on weak routers and phones.',
+    'More can find the movie faster. Fewer is easier on weak routers, phones and TVs.',
     [20, 35, 55, 100, 150, 200],
     n => `Up to ${n}`,
   ],
@@ -142,13 +142,15 @@ function drawSettings() {
           { className: 'us' },
           make('span', { textContent: `Saved movies: ${cfg.kept ? gb(cfg.kept) : 'none yet'}` }),
           make('small', { textContent: cfg.movable ? folderName(cfg.library) : cfg.library }),
-          cfg.movable
-            ? make('button', { type: 'button', textContent: 'Change folder', onclick: () => phone?.pickFolder() })
-            : make('button', {
-                type: 'button',
-                textContent: 'Open folder',
-                onclick: () => tellEngine('library').catch(() => {}),
-              }),
+          tv
+            ? ''
+            : cfg.movable
+              ? make('button', { type: 'button', textContent: 'Change folder', onclick: () => phone?.pickFolder() })
+              : make('button', {
+                  type: 'button',
+                  textContent: 'Open folder',
+                  onclick: () => tellEngine('library').catch(() => {}),
+                }),
         ),
         ...(cfg.movable && cfg.moved
           ? [
@@ -260,7 +262,7 @@ function drawSettings() {
         onclick: e => {
           if (e.target.dataset.sure) return leave();
           e.target.dataset.sure = 1;
-          e.target.textContent = 'Tap again to leave';
+          e.target.textContent = `${tv ? 'Press' : 'Tap'} again to leave`;
         },
       }),
     ),

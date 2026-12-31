@@ -1,17 +1,17 @@
 // ---------- settings, kept on this device
 const DEFAULTS = {
-  cache: 0,
+  cache: TV ? 2000 : 0, // a TV has little room
   stay: 7,
   buffer: 45,
   cushion: 6,
-  conns: 55,
+  conns: TV ? 35 : 55,
   down: 0,
   up: 250,
   save: 1,
   size: PHONE ? 720 : 1080,
   speed: PHONE ? 'ultrafast' : 'veryfast',
   always: 0,
-  saver: PHONE ? 1 : 0,
+  saver: PHONE && !TV ? 1 : 0,
 };
 const ALLOWED = {
   save: [0, 1],

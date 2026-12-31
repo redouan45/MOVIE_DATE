@@ -2,7 +2,7 @@
 // npm run build, then: node test/devices.js
 const path = require('path');
 const { chromium } = require('playwright');
-const { nap, ok, until, temp, makeFilm, share, introduce, Engine } = require('./kit');
+const { nap, ok, until, temp, makeFilm, share, introduce, wayIn, Engine } = require('./kit');
 
 const FLAGS = [
   '--autoplay-policy=no-user-gesture-required',
@@ -56,15 +56,7 @@ const swap = async (name, to, from, her) => {
         }).observe(document.body, { subtree: true, childList: true, characterData: true }),
       );
     }, MEET);
-    // The page keeps its insides to itself, so the test's own copy gets a way in.
-    await page.route(engine.url, async r => {
-      const got = await r.fetch(),
-        html = await got.text(),
-        end = html.lastIndexOf('}\n</script>');
-      const body = `${html.slice(0, end)};window.look2=(f,a)=>eval('('+f+')')(a);${html.slice(end)}`;
-      await r.fulfill({ response: got, body });
-    });
-    page.inside = (f, a) => page.evaluate(([f, a]) => window.look2(f, a), [String(f), a]);
+    await wayIn(page, engine.url);
     await page.goto(engine.url);
     await until(() => page.inside(() => !!helper), 10);
     return page;

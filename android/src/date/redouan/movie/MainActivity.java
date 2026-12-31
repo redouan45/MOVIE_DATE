@@ -3,7 +3,9 @@ package date.redouan.movie;
 import android.app.*;
 import android.content.*;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -13,6 +15,7 @@ import android.net.wifi.WifiManager;
 import android.os.*;
 import android.provider.DocumentsContract;
 import android.view.*;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.*;
 import android.widget.*;
 import java.io.*;
@@ -24,6 +27,9 @@ public class MainActivity extends Activity {
     static final String HOME = "http://127.0.0.1:8798/";
     static final int DARK = 0xff1b0a10, LIGHT = 0xffffe6df;
     static boolean started;
+    // Android's answer about a new version. No other app can guess this name and pretend to be it.
+    static final String INSTALLED = "date.redouan.movie." + java.util.UUID.randomUUID();
+    boolean tv;
     WebView web;
     FrameLayout root;
     TextView wait;
@@ -39,7 +45,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // a TV may rest, see awake()
+        UiModeManager mode = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        tv = mode.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION
+                || getPackageManager().hasSystemFeature("android.software.leanback");
+        if (tv) registerReceiver(installed, new IntentFilter(INSTALLED));
         log = new File(getFilesDir(), "log.txt");
         root = new FrameLayout(this);
         root.setBackgroundColor(DARK);
@@ -63,7 +73,10 @@ public class MainActivity extends Activity {
                 int[] at = new int[2];
                 root.getLocationOnScreen(at);
                 int hidden = at[1] + root.getHeight() - r.bottom, pad = hidden > root.getHeight() / 6 ? hidden : 0;
-                if (root.getPaddingBottom() != pad) root.setPadding(0, 0, 0, pad);
+                if (root.getPaddingBottom() != pad) {
+                    root.setPadding(0, 0, 0, pad);
+                    if (tv) js("window.tvKeyboard&&tvKeyboard(" + (pad > 0) + ")");
+                }
                 tellEdges();
             }
         });
@@ -110,7 +123,9 @@ public class MainActivity extends Activity {
                 if (url.startsWith(HOME)) {
                     loaded = true;
                     wait.setVisibility(View.GONE);
+                    web.requestFocus();
                     fillMagnet();
+                    checkPage();
                 }
             }
         });
@@ -274,6 +289,47 @@ public class MainActivity extends Activity {
                 }
             });
         }
+        /** Is this a TV, with only a remote? */
+        @JavascriptInterface
+        public boolean tv() {
+            return tv;
+        }
+        /** Opens the keyboard for the text field that's selected. */
+        @JavascriptInterface
+        public void keyboard() {
+            ui.post(new Runnable() {
+                public void run() {
+                    web.requestFocus();
+                    ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(web, 0);
+                }
+            });
+        }
+        /** Keeps the screen on, or lets the TV start its screensaver. */
+        @JavascriptInterface
+        public void awake(final boolean on) {
+            ui.post(new Runnable() {
+                public void run() {
+                    int keep = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+                    getWindow().setFlags(on ? keep : 0, keep);
+                }
+            });
+        }
+        /** Hands a new version, downloaded by the engine, to Android. Android asks before it installs anything. */
+        @JavascriptInterface
+        public void install(final String path) {
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        File f = new File(path).getCanonicalFile();
+                        if (!f.getPath().startsWith(getFilesDir().getCanonicalPath() + "/")) return;
+                        handOver(f);
+                    } catch (Exception e) {
+                        System.err.println("Installing: " + e);
+                        js("window.notInstalled&&notInstalled('')");
+                    }
+                }
+            }).start();
+        }
         /** Tells the gallery and video apps about a new movie. */
         @JavascriptInterface
         public void found(String path) {
@@ -316,6 +372,35 @@ public class MainActivity extends Activity {
             });
         }
     }
+
+    // ---- new versions on a TV, which often has no browser to download them with
+    void handOver(File f) throws IOException {
+        PackageInstaller p = getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams how =
+                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        how.setAppPackageName(getPackageName());
+        PackageInstaller.Session s = p.openSession(p.createSession(how));
+        try {
+            pipe(new FileInputStream(f), s.openWrite("app", 0, f.length()));
+            Intent done = new Intent(INSTALLED).setPackage(getPackageName());
+            s.commit(PendingIntent.getBroadcast(this, 0, done, PendingIntent.FLAG_UPDATE_CURRENT).getIntentSender());
+        } catch (IOException e) {
+            s.abandon();
+            throw e;
+        } finally {
+            s.close();
+        }
+    }
+    final BroadcastReceiver installed = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            int how = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (how == PackageInstaller.STATUS_PENDING_USER_ACTION)
+                startActivity((Intent) i.getParcelableExtra(Intent.EXTRA_INTENT));
+            else if (how != PackageInstaller.STATUS_SUCCESS)
+                js("window.notInstalled&&notInstalled('')");
+        }
+    };
     void copyOut(File f, String name) throws IOException {
         int dot = name.lastIndexOf('.');
         String type = dot < 0 ? null
@@ -438,7 +523,8 @@ public class MainActivity extends Activity {
                                             "cashed_movies")
                                             .getPath(),
                                     "MOVIEDATE_STORAGE", Environment.getExternalStorageDirectory().getPath(),
-                                    "MOVIEDATE_METERED", metered(MainActivity.this) ? "1" : "", "MOVIEDATE_CONF",
+                                    "MOVIEDATE_TV", tv ? "1" : "", "MOVIEDATE_METERED",
+                                    metered(MainActivity.this) ? "1" : "", "MOVIEDATE_CONF",
                                     new File(getFilesDir(), "settings.json").getPath(), "MOVIEDATE_FFMPEG", ff},
                             new String[] {"node", "--max-old-space-size=384", new File(dir, "helper.cjs").getPath()});
                 } catch (final Throwable e) {
@@ -470,6 +556,18 @@ public class MainActivity extends Activity {
             }
         }).start();
     }
+    // An Android System WebView from before 2020 can't read the page, and would only show an empty screen.
+    void checkPage() {
+        web.evaluateJavascript("!!window.goBack", new ValueCallback<String>() {
+            public void onReceiveValue(String r) {
+                if ("true".equals(r)) return;
+                wait.setText(
+                        "Movie Date needs a newer “Android System WebView”.\n\nUpdate it in the Play Store on this "
+                        + (tv ? "TV" : "phone") + ", then open Movie Date again.");
+                wait.setVisibility(View.VISIBLE);
+            }
+        });
+    }
     void failed(String why) {
         if (loaded) return;
         String t = "";
@@ -483,9 +581,9 @@ public class MainActivity extends Activity {
             t = new String(b, "UTF-8");
         } catch (IOException e) {}
         wait.setTextSize(14);
-        wait.setText("Movie Date couldn’t start on this phone.\nPlease send a screenshot of this page.\n\n" + why
-                + "\nAndroid " + Build.VERSION.RELEASE + ", " + Build.MODEL + ", " + Build.SUPPORTED_ABIS[0] + "\n\n"
-                + t);
+        wait.setText("Movie Date couldn’t start on this " + (tv ? "TV" : "phone")
+                + ".\nPlease send a screenshot of this page.\n\n" + why + "\nAndroid " + Build.VERSION.RELEASE + ", "
+                + Build.MODEL + ", " + Build.SUPPORTED_ABIS[0] + "\n\n" + t);
     }
 
     // ---- magnet links opened from other apps
@@ -507,6 +605,34 @@ public class MainActivity extends Activity {
         magnet = null;
     }
 
+    /** The play and skip buttons some remotes have. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        String k = null;
+        switch (e.getKeyCode()) {
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                k = "MediaPlayPause";
+                break;
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+                k = "MediaPlay";
+                break;
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                k = "MediaPause";
+                break;
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+                k = "MediaRewind";
+                break;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                k = "MediaFastForward";
+                break;
+            case KeyEvent.KEYCODE_MEDIA_NEXT:
+                k = "MediaTrackNext";
+                break;
+        }
+        if (!tv || !loaded || k == null) return super.dispatchKeyEvent(e);
+        if (e.getAction() == KeyEvent.ACTION_DOWN) js("window.tvMediaKey&&tvMediaKey('" + k + "')");
+        return true;
+    }
     @Override
     public void onBackPressed() {
         if (full != null) {
@@ -553,6 +679,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (tv) unregisterReceiver(installed);
         web.destroy();
         if (isFinishing()) android.os.Process.killProcess(android.os.Process.myPid());
     }

@@ -12,6 +12,7 @@ const WebTorrent = require('webtorrent'),
 const PORT = +process.env.PORT || 8798;
 const HOME = process.env.MOVIEDATE_DIR || path.join(os.homedir(), '.movie-date', 'movies');
 const PHONE = process.platform === 'android' || !!process.env.MOVIEDATE_PHONE,
+  TV = !!process.env.MOVIEDATE_TV, // the phone's app, on a TV
   MB = 1e6;
 const PAGE = path.join(__dirname, 'index.html');
 const bundled = path.join(__dirname, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');

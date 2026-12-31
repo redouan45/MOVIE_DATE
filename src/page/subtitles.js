@@ -80,7 +80,7 @@ function drawTracks() {
       ]),
       ...(t?.files || []).map(s => [s.name, is('tor', s.i), () => fromTorrent(s)]),
       ...(sub.kind === 'file' ? [[sub.id, true, () => {}]] : []),
-      ['Choose a subtitle file…', false, () => $('sfile').click()],
+      ...(tv ? [] : [['Choose a subtitle file…', false, () => $('sfile').click()]]),
     ]),
     ...(pics && !inside.length
       ? [make('p', { textContent: 'The subtitles inside this movie are pictures, which can’t be shown here.' })]

@@ -1,0 +1,288 @@
+// The page on a pretend TV, used with only the remote's keys, together with a partner's laptop and your own.
+// npm run build, then: node test/tv.js. SHOTS=folder keeps pictures.
+const path = require('path');
+const { chromium } = require('playwright');
+const { nap, ok, until, temp, makeFilm, share, introduce, wayIn, Engine } = require('./kit');
+
+const FLAGS = [
+  '--autoplay-policy=no-user-gesture-required',
+  '--disable-features=WebRtcHideLocalIpsWithMdns,LocalNetworkAccessChecks',
+];
+const MEET = { host: '127.0.0.1', port: 9960, path: '/', secure: false, config: { iceServers: [] } };
+const H = n => n.toString(16).padStart(40, 'c');
+const text = (page, id) => page.evaluate(id => document.getElementById(id).textContent, id);
+const film = page => page.inside(() => ({ at: v.currentTime, now: Date.now() / 1000, paused: v.paused }));
+const on = page => page.inside(() => !$('app').hidden && !!conn?.open && them.known);
+const loaded = page => page.inside(() => ready && v.readyState >= 3);
+
+(async () => {
+  introduce(MEET.port);
+  const what = makeFilm(path.join(temp(), 'Test Film 2026.mkv'), { seconds: 150, rate: 6 });
+  const seed = await share(what, 9961);
+  const [e1, e2, e3] = await Promise.all([
+    new Engine(8971, { MOVIEDATE_PHONE: '1', MOVIEDATE_TV: '1' }).start(),
+    new Engine(8972).start(),
+    new Engine(8973).start(),
+  ]);
+  const browser = await chromium.launch({ args: FLAGS }),
+    errors = [];
+  const visit = async (engine, isTv) => {
+    const page = await (await browser.newContext({ viewport: isTv ? { width: 960, height: 540 } : null })).newPage();
+    page.on('pageerror', e => errors.push(e.stack));
+    await page.addInitScript(
+      ([meet, isTv]) => {
+        window.PEER_CONFIG = meet;
+        window.test = { keyboard: 0, awake: null, installs: [] };
+        if (isTv)
+          window.MovieDatePhone = {
+            ...{ tv: () => true, ask: () => true, busy() {}, metered: () => false, found() {} },
+            keyboard: () => window.test.keyboard++,
+            awake: x => (window.test.awake = x),
+            install: x => window.test.installs.push(x),
+          };
+      },
+      [MEET, isTv],
+    );
+    await wayIn(page, engine.url);
+    await page.goto(engine.url);
+    await until(() => page.inside(() => !!helper), 10);
+    return page;
+  };
+  const tv = await visit(e1, true);
+  const press = async (...keys) => {
+    for (const k of keys) {
+      await tv.keyboard.press(k);
+      await nap(40);
+    }
+  };
+  const now = () => tv.inside(() => (document.activeElement === document.body ? '' : tvName(document.activeElement)));
+  const settled = async () => {
+    await nap(700);
+    return now();
+  };
+  const back = () => tv.evaluate(() => window.goBack());
+  const shot = name => process.env.SHOTS && tv.screenshot({ path: `${process.env.SHOTS}/tv-${name}.png` });
+  const type = async words => {
+    const before = await tv.evaluate(() => window.test.keyboard);
+    await press('Enter');
+    const opened = (await tv.evaluate(() => window.test.keyboard)) === before + 1;
+    await tv.keyboard.type(words);
+    await press('Enter');
+    return opened;
+  };
+  // Goes to every button from every other one. Which can't be reached, aren't fully on the screen, or lead nowhere?
+  const walk = async where => {
+    await settled();
+    await shot(where.replace(/\W+/g, '-'));
+    const bad = await tv.inside(async () => {
+      const start = document.activeElement,
+        all = tvAll(),
+        seen = new Set([start]),
+        todo = [start],
+        out = [],
+        id = e => tvName(e).slice(0, 25);
+      if (!all.includes(start)) return ['nothing selected'];
+      while (todo.length) {
+        const from = todo.pop();
+        for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+          tvPick(from);
+          tvMove(key);
+          const to = document.activeElement;
+          if (!seen.has(to)) {
+            seen.add(to);
+            todo.push(to);
+          }
+        }
+        tvPick(from);
+        const r = from.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth)
+          out.push('off screen: ' + id(from));
+      }
+      for (const e of all) if (!seen.has(e)) out.push('out of reach: ' + id(e));
+      tvPick(start);
+      return out;
+    });
+    ok(`${where}: every button can be reached and seen`, !bad.length, bad.join(', '));
+  };
+
+  // First time
+  await walk('first time');
+  ok('starts at your name', (await now()) === 'name');
+  await press('ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp');
+  ok('passing over text doesn’t open the keyboard', (await tv.evaluate(() => window.test.keyboard)) === 0);
+  ok('OK opens the keyboard', (await type('Ann')) && (await now()) === 'code', await now());
+  await type('ABCDEFGH23');
+  ok('name and code are enough', await until(() => tv.inside(() => !$('app').hidden), 5));
+
+  const her = await visit(e2);
+  await her.fill('#name', 'Ben');
+  await her.fill('#code', 'ABCDEFGH23');
+  await her.click('#join');
+  ok('meets the partner', await until(async () => (await on(tv)) && (await on(her)), 40));
+
+  // A home screen with things on it
+  await tv.inside(
+    list => {
+      mem.watch = list;
+      keep('watch');
+      homeTab = 'movies';
+      drawHome();
+    },
+    Array.from({ length: 14 }, (_, i) => ({
+      ...{ k: H(i + 1), uri: `magnet:?xt=urn:btih:${H(i + 1)}`, title: `Film number ${i + 1}`, single: true, i: 0 },
+      ...{ tv: false, by: 'x', at: Date.now() - i * 1000 },
+    })),
+  );
+  await walk('home');
+  await tv.inside(() => tvPick($('magnet')));
+  await press('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight');
+  const card = await now();
+  ok('down and right to a poster', /Film number/.test(card), card);
+  await tv.inside(() => {
+    mem.watch = mem.watch.map(x => ({ ...x }));
+    drawHome();
+  });
+  ok('stays there when the list is drawn again', (await settled()) === card, await now());
+  await press('Enter');
+  await until(() => tv.inside(() => view === 'info'), 5);
+  await walk('a movie');
+  await back();
+  ok('Back returns to the same poster', (await settled()) === card, await now());
+
+  // Settings, with a list to choose from
+  await tv.inside(() => $('setb').click());
+  await nap(500);
+  await walk('settings');
+  await tv.inside(() => tvPick($('set-buffer')));
+  await press('Enter');
+  await walk('a choice');
+  await press('ArrowDown', 'Enter');
+  ok('a choice is saved', await until(async () => (await e1.get('settings')).buffer === 60, 3));
+  ok('and stays selected', (await settled()) === 'set-buffer', await now());
+  const set = await e1.get('settings');
+  ok('a TV starts with its own settings', set.cache === 2000 && set.conns === 35 && set.saver === 0);
+  ok('nothing that needs a file picker', !/Change folder/.test(await text(tv, 'setl')));
+  await back();
+  ok('Back closes it', !(await tv.inside(() => $('set').open)) && (await settled()) !== '');
+
+  // Chat from the home screen
+  await tv.inside(() => tvPick($('chatbtn')));
+  await press('Enter');
+  await walk('chat');
+  await tv.inside(() => tvPick($('msg')));
+  await type('Hello from the couch');
+  ok('a message arrives', await until(async () => /from the couch/.test(await text(her, 'log')), 5));
+  await back();
+
+  // Something to watch
+  await tv.inside(() => tvPick($('magnet')));
+  await type(seed.uri);
+  await until(() => tv.inside(() => view === 'info' && !!document.querySelector('#ibtns .main')), 30);
+  ok('the movie’s main button is ready to press', (await settled()) !== '', await now());
+  await tv.inside(() => tvPick(document.querySelector('#ibtns .main')));
+  await press('Enter');
+  await her.click('#inv button', { timeout: 30000 });
+  ok('both have the movie', await until(async () => (await loaded(tv)) && (await loaded(her)), 60));
+  const whole = await tv.inside(() => [stage.clientWidth, stage.clientHeight, v.clientWidth, v.clientHeight].join());
+  ok('it fills the whole screen', whole === '960,540,960,540', whole);
+  await nap(1500);
+  await shot('ready');
+  await press('Enter');
+  await until(async () => (await film(tv)).at > 5 && (await film(her)).at > 5, 40);
+  const apart = async () => {
+    const [x, y] = await Promise.all([film(tv), film(her)]);
+    return Math.round((x.at - x.now - (y.at - y.now)) * 1000);
+  };
+  let gap = await apart();
+  ok('OK plays, in sync', !(await film(tv)).paused && Math.abs(gap) < 200, `${gap} ms apart`);
+  ok('the screen stays on', (await tv.evaluate(() => window.test.awake)) === true);
+  const at = (await film(her)).at;
+  await press('ArrowRight', 'ArrowRight');
+  ok('right skips, for both', await until(async () => (await film(her)).at > at + 18, 8));
+  await until(async () => !(await film(tv)).paused, 10);
+  await press('ArrowUp');
+  ok('up selects the reactions', (await now()) === '❤️', await now());
+  await walk('the player');
+  await press('Enter');
+  const flew = big => her.evaluate(b => !!document.querySelector(b ? '.fly.big' : '.fly'), big);
+  ok('a reaction arrives', await until(() => flew(false), 3));
+  await tv.keyboard.down('Enter');
+  await nap(600);
+  await tv.keyboard.up('Enter');
+  ok('hold OK for a big one', await until(() => flew(true), 3));
+  ok('and the movie carries on', !(await film(tv)).paused);
+  await tv.inside(() => tvPick($('stkb')));
+  await press('Enter');
+  await settled();
+  ok('stickers open, without a way to make them', !/Add/.test(await text(tv, 'stks')));
+  ok('Back closes them', (await back()) && (await tv.inside(() => $('stks').hidden)) && (await now()) === 'stkb');
+  ok('Back again leaves only the movie', (await back()) && (await now()) === '' && !(await film(tv)).paused);
+
+  await press('ArrowDown');
+  ok('down selects the controls', (await now()) === 'play', await now());
+  await tv.inside(() => tvPick($('tvsay')));
+  await press('Enter');
+  ok('the message box opens', (await now()) === 'msg' && (await tv.isVisible('#msg')));
+  await shot('writing');
+  await tv.keyboard.type('Popcorn?');
+  await press('Enter');
+  ok('and sends', await until(async () => /Popcorn/.test(await text(her, 'log')), 5));
+  ok('then it’s gone again', !(await tv.isVisible('#msg')));
+  await press('ArrowDown');
+  await tv.inside(() => tvPick($('cc')));
+  await press('Enter');
+  await walk('subtitles');
+  await shot('subtitles');
+  await back();
+  ok('Back closes subtitles, not the movie', await tv.inside(() => $('ccp').hidden && view === 'watch'));
+  await nap(4500);
+  ok(
+    'left alone, the controls go away',
+    (await now()) === '' && (await tv.inside(() => stage.classList.contains('idle'))),
+  );
+
+  await tv.evaluate(() => window.tvMediaKey('MediaPlayPause'));
+  ok('the remote’s pause button', await until(async () => (await film(tv)).paused && (await film(her)).paused, 5));
+  await nap(500);
+  ok('then the TV may rest', (await tv.evaluate(() => window.test.awake)) === false);
+
+  // Over to the laptop and back
+  const laptop = await visit(e3);
+  await laptop.fill('#name', 'Ann');
+  await laptop.fill('#code', 'ABCDEFGH23');
+  await laptop.click('#join');
+  ok('your laptop takes over', await until(async () => (await on(laptop)) && (await on(her)), 30));
+  await until(() => tv.inside(() => !$('pairmsg').hidden), 10);
+  await walk('used on another device');
+  await press('Enter');
+  ok(
+    'and OK brings it back to the TV',
+    await until(async () => (await on(tv).catch(() => false)) && (await on(her)), 30),
+  );
+  await tv.inside(() => tvPick(document.querySelector('#inv button')));
+  if (await tv.inside(() => view === 'home')) await press('Enter');
+  ok('with the movie', await until(() => loaded(tv), 40));
+  await back();
+  ok('Back goes home', (await tv.inside(() => view)) === 'home');
+
+  // A new version
+  await tv.inside(() => {
+    upd = { latest: '9.9', itself: true, state: 'fetched', file: '/x/MovieDate.apk' };
+    drawUpdate();
+    installIt();
+    installIt();
+  });
+  ok(
+    'a new version is handed over once',
+    (await tv.evaluate(() => window.test.installs.join())) === '/x/MovieDate.apk',
+  );
+  ok('and can be asked for again', /Install/.test(await text(tv, 'upd')));
+
+  ok('no errors on the pages', !errors.length, errors.join(' | '));
+  await browser.close();
+  await Promise.all([e1.stop(), e2.stop(), e3.stop()]);
+  process.exit();
+})().catch(e => {
+  console.log('FAIL', e.stack);
+  process.exit(1);
+});

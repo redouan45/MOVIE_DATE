@@ -61,13 +61,13 @@ function fly(x, big, who) {
   setTimeout(() => s.remove(), big ? 3600 : 2800);
 }
 // The message box lives in the side panel, and moves onto the movie when the panel isn't visible.
-const over = () => view === 'watch' && (!!fullNow() || $('app').classList.contains('solo'));
+const over = () => view === 'watch' && (tv || !!fullNow() || $('app').classList.contains('solo'));
 function dock() {
   const o = over(),
     to = o ? $('bar') : document.querySelector('aside');
   if ($('talk').parentNode !== to) o ? to.prepend($('talk')) : to.append($('talk'));
   (o ? stage : document.querySelector('aside')).insertBefore($('typing'), o ? $('bar') : $('talk'));
-  const whole = fullNow() === stage;
+  const whole = fullNow() === stage || (tv && o);
   (whole ? stage : document.body).append($('toast'));
   stage.classList.toggle('docked', o);
   stage.classList.toggle('whole', whole);

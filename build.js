@@ -41,6 +41,7 @@ const PAGE = [
   'stickers',
   'chat',
   'controls',
+  'tv',
   'update',
   'startup',
 ];

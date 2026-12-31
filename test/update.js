@@ -2,9 +2,12 @@
 // npm run build, then: node test/update.js. The Mac app replacing itself is tested by test/mac-update.sh.
 const http = require('http');
 const { chromium } = require('playwright');
-const { ok, until, Engine } = require('./kit');
+const fs = require('fs'),
+  crypto = require('crypto');
+const { ok, until, temp, Engine } = require('./kit');
 const NOW = require('../package.json').version.replace(/\.0$/, '');
 const HOST = 'http://127.0.0.1:9371';
+const APK = crypto.randomBytes(3e5);
 let answer = null;
 const release = (tag, more = {}, name = 'MovieDate-Setup.exe') => ({
   ...{ tag_name: tag, draft: false, prerelease: false },
@@ -16,6 +19,7 @@ const release = (tag, more = {}, name = 'MovieDate-Setup.exe') => ({
     .createServer((q, r) => {
       if (!answer) return r.writeHead(500).end();
       if (q.url === '/moved') return r.writeHead(302, { Location: '/latest' }).end();
+      if (/\.apk$/.test(q.url)) return r.end(APK);
       r.end(JSON.stringify(answer));
     })
     .listen(9371);
@@ -111,6 +115,28 @@ const release = (tag, more = {}, name = 'MovieDate-Setup.exe') => ({
       () => false,
     ),
   );
+  // A TV downloads it by itself, and hands it over only when it's exactly what GitHub has.
+  const own = { HOME: temp(), MOVIEDATE_PHONE: '1', MOVIEDATE_TV: '1', MOVIEDATE_UPDATE_FILE: 'MovieDate-Android.apk' };
+  const box = await new Engine(8872, { ...env, ...own }).start();
+  const offered = digest => {
+    const x = release('v99.3', {}, 'MovieDate-Android.apk');
+    Object.assign(x.assets[0], { size: APK.length, digest: 'sha256:' + digest });
+    return x;
+  };
+  const fetched = async digest => {
+    answer = offered(digest);
+    await box.post('update/check');
+    await box.post('update/go');
+    return until(async () => {
+      const x = await box.get('update');
+      return !/ing$/.test(x.state) && x.state && x;
+    }, 10);
+  };
+  const bad = await fetched('0'.repeat(64));
+  ok('a TV refuses a damaged file', bad.state === 'failed' && /damaged/.test(bad.error), bad.error);
+  const good = await fetched(crypto.createHash('sha256').update(APK).digest('hex'));
+  ok('and downloads a good one', good.state === 'fetched' && fs.readFileSync(good.file).equals(APK), good.file);
+  await box.stop();
   ok('no errors on the page', !errors.length, errors.join('; '));
   await browser.close();
   process.exit();

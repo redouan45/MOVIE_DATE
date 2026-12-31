@@ -10,10 +10,21 @@ async function askUpdate(what) {
   } catch {
     if (upd.state === 'swapping') return backAgain();
   }
+  if (upd.state === 'fetched') installIt();
   drawUpdate();
   clearTimeout(updT);
   updT = setTimeout(askUpdate, /ing$/.test(upd.state) ? 500 : 60e3);
 }
+// On a TV: Android asks whether to install it. Only asked by itself once.
+let installing = '';
+function installIt() {
+  if (installing === upd.latest || !tv) return;
+  installing = upd.latest;
+  track();
+  flush();
+  phone.install(upd.file);
+}
+window.notInstalled = why => toast(why || 'The new version wasn’t installed.');
 // The program is being swapped. When it answers again, this page starts over with it.
 async function backAgain() {
   for (let i = 0; i < 240; i++) {
@@ -39,11 +50,15 @@ function drawUpdate() {
       : updSure
         ? 'This stops the movie for a minute. Update now?'
         : `Movie Date ${upd.latest} is ready`;
-  go.textContent = !upd.itself ? 'Download' : upd.state === 'failed' ? 'Try again' : 'Update';
+  if (upd.state === 'fetched')
+    p.textContent = `Movie Date ${upd.latest} is downloaded. Open Movie Date again after installing it.`;
+  go.textContent =
+    upd.state === 'fetched' ? 'Install' : !upd.itself ? 'Download' : upd.state === 'failed' ? 'Try again' : 'Update';
   go.hidden = later.hidden = working;
 }
 function startUpdate() {
   if (!upd.latest) return;
+  if (upd.state === 'fetched') return ((installing = ''), installIt());
   if (!upd.itself && phone) return phone.openLink(upd.url);
   if (upd.itself && ready && pack && !updSure) {
     updSure = true;

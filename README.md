@@ -10,11 +10,17 @@ Use the same name and the same room code on all your devices. The one you open l
 
 | Version | Latest | Notes |
 | --- | --- | --- |
-| Windows | 3.0 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
-| Android | 3.0 | Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
-| Mac | 3.0 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
+| Windows | 3.1 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
+| Android and Android TV | 3.1 | One app for phones and TVs. Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
+| Mac | 3.1 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
 
 Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md).
+
+## On a TV
+
+The Android app also runs on Android TV and Google TV, with only the remote. During a movie: OK plays and pauses, left and right skip 10 seconds, up brings the reactions, down the controls, and Back closes what's open.
+
+To install it, get the app **Downloader** from the TV's store, and open `github.com/redouan45/MOVIE_DATE/releases/latest/download/MovieDate-Android.apk` in it. After that the app downloads new versions itself. H.264 movies up to 1080p are the safe choice, because most TVs are slow at converting other formats.
 
 ## Search and posters
 
@@ -26,7 +32,7 @@ Titles, ratings and posters come from Stremio's public list (`v3-cinemeta.strem.
 - `src/page/`: everything you see. The two pages talk directly to each other over WebRTC (PeerJS introduces them).
 - `build.js` joins the files of each into one, in the order it lists. They share their variables, so they aren't separate modules.
 - `windows/`: the tray program, Movie Date.exe
-- `android/`: the Android app
+- `android/`: the Android app, for phones and TVs. What's different on a TV is in `src/page/tv.js`
 - `mac/`: the Mac menu bar app
 - `test/`: installs and uses the app on real Windows and Mac machines. `npm test` checks the rest on one computer (needs ffmpeg and Playwright)
 

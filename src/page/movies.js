@@ -51,6 +51,7 @@ function setView(x) {
 }
 // The phone's back button: closes whatever is on top, then goes home. Answers false when there's nothing left to close.
 window.goBack = () => {
+  if (tv && tvBack()) return true;
   if ($('set').open) $('set').close();
   else if ($('mk').open) $('mk').close();
   else if (!$('ccp').hidden || !$('epp').hidden) {
@@ -104,7 +105,7 @@ function showMode() {
   put(
     $('bigs'),
     hold
-      ? `${left > 8 ? `${x.wait > LONGEST ? 'Up to' : 'About'} ${span(left)}, so it stops less. ` : ''}Tap to play anyway.`
+      ? `${left > 8 ? `${x.wait > LONGEST ? 'Up to' : 'About'} ${span(left)}, so it stops less. ` : ''}${tv ? 'Press OK' : 'Tap'} to play anyway.`
       : verdict(),
   );
   put(
@@ -243,7 +244,7 @@ function drawSheet() {
   const next = mem.recent.find(r => r.hash === p.hash),
     to = !hit && next && (next.end ? next.next : { i: next.i, ep: next.ep });
   $('iload').textContent =
-    `${p.vids.length} ${numbered(p) ? 'episodes' : 'videos'}. Tap one to watch it, or the arrow to download it for later.${phoneData ? ' You’re on mobile data.' : ''}`;
+    `${p.vids.length} ${numbered(p) ? 'episodes' : 'videos'}. ${tv ? 'Choose' : 'Tap'} one to watch it, or the arrow to download it for later.${phoneData ? ' You’re on mobile data.' : ''}`;
   $('ibtns').replaceChildren(
     ...(hit
       ? [make('button', { className: 'main', textContent: `Watch ${label(hit)}`, onclick: () => open(p.uri, hit.i) })]
