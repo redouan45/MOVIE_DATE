@@ -2,13 +2,17 @@
 
 Watch torrent magnet movies Together!
 
-Watch movies in sync from two homes, with chat and reactions over the picture. Made for two people.
+Watch movies in sync from two homes, with chat and reactions over the picture. Made for two people, each on any of their devices.
+
+## Your phone and your laptop
+
+Use the same name and the same room code on all your devices. The one you open last is the one in use, and your other one steps aside until you choose **Use it here instead** there. If you change your name, change it on each device.
 
 | Version | Latest | Notes |
 | --- | --- | --- |
-| Windows | 2.16 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
-| Android | 2.16 | Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
-| Mac | 2.16 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
+| Windows | 3.0 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
+| Android | 3.0 | Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
+| Mac | 3.0 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
 
 Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md).
 

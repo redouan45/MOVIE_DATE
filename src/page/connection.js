@@ -14,8 +14,160 @@ const later = ms => {
 
 // Whoever gets the room's id first waits there; the other one connects to it. If either side drops, this runs again.
 const waiting = () => status(them.known ? `${them.name} isn’t here yet` : 'Waiting for your partner');
+/* Each of you uses one device at a time, and the one opened last is the one in use. Whoever holds the room tells by the name
+   whose device is asking to come in. An older device of the same person steps aside until you use it again. */
+let since = 0, // when this device was opened, or chosen again
+  swapped = false, // your partner is changing devices, so the line dropping is no surprise
+  leaving = false;
+const equal = (a, b) => !!a && !!b && str(a, 24).trim().toLowerCase() === str(b, 24).trim().toLowerCase();
+function whoIs(m) {
+  if (!m.name) return 'them';
+  if (equal(m.name, myName)) return 'me';
+  return !them.known || equal(them.name, myName) || equal(m.name, them.name) || (m.dev && m.dev === mem.us?.pdev)
+    ? 'them'
+    : '?';
+}
+function refuse(c, m) {
+  c.on('open', () => {
+    c.send(m);
+    setTimeout(() => c.close(), 1500);
+  });
+}
+// The lists you share, as they're sent to your partner, or to your other device.
+const lists = () => [
+  { t: 'plan', list: mem.plan },
+  { t: 'watch', list: liveWatch() },
+  { t: 'seen', list: mem.history.map(outHist) },
+  { t: 'stk', list: mem.stickers },
+  { t: 'ids', list: mem.ids.filter(x => x.at > 1) }, // before the titles, so nothing shows twice
+  { t: 'ttl', list: mem.titles },
+  { t: 'adds', list: outAddons() },
+];
+// You opened the room on your other device: it gets everything first, then this one steps aside.
+function handOver(c) {
+  if (leaving) return c.close();
+  leaving = true;
+  const stay = setTimeout(() => {
+    leaving = false;
+    c.close();
+  }, 15000);
+  c.on('open', () => {
+    track();
+    c.send({
+      t: 'over',
+
+      pdev: mem.us.pdev || '',
+      seat: mySeat(),
+      seatAt: num(mem.us.seatAt),
+      lists: lists(),
+      // if your partner is here, the new device gets the movie from them
+      recent: conn?.open ? null : mem.recent[0] || null,
+    });
+  });
+  c.on('data', m => {
+    if (m?.t !== 'got') return;
+    clearTimeout(stay);
+    send({ t: 'swap' });
+    setTimeout(() => stepBack('device'), 400);
+  });
+}
+function takeOver(m) {
+  const c = conn;
+  c.send({ t: 'got' });
+  conn = null;
+  if (m.partner && (!them.known || equal(them.name, myName))) {
+    them = { ...them, name: str(m.partner, 24), known: true };
+    remind('partner', them.name);
+  }
+  if (!mem.us.pdev && m.pdev) remind('pdev', str(m.pdev, 10));
+  sit(m.seat, num(m.seatAt));
+  hush = true;
+  for (const x of Array.isArray(m.lists) ? m.lists.slice(0, 10) : [])
+    if (x && /^(plan|watch|seen|stk|ids|ttl|adds)$/.test(x.t)) receive(x);
+  hush = false;
+  recentGot(m.recent);
+  status('Connecting…');
+  setTimeout(() => c.close(), 1000);
+  later(2000);
+}
+// Asked once, when the name on this device is neither of yours.
+function askWho(names) {
+  closeRoom();
+  $('app').hidden = true;
+  $('pair').hidden = $('pairmsg').hidden = false;
+  $('step1').hidden = $('step2').hidden = true;
+  $('pairmsg').replaceChildren(
+    'Who uses this device?',
+    ...names.map(x =>
+      make('button', {
+        type: 'button',
+        className: 'main',
+        textContent: x,
+        style: 'display:block;margin-top:12px',
+        onclick: () => {
+          myName = x;
+          remind('name', x);
+          store.set('moviedate:name', x);
+          $('pair').hidden = $('pairmsg').hidden = true;
+          $('app').hidden = false;
+          drawHome();
+          enter();
+        },
+      }),
+    ),
+  );
+}
+function closeRoom() {
+  clearTimeout(timer);
+  const c = conn;
+  conn = null;
+  c?.close();
+  peer?.destroy();
+  peer = null;
+}
+// Android can stop the app at any moment once you leave it. The phone gives the room's id back right away, so your laptop
+// isn't kept out, and a little later it leaves the room. Not while a file is on its way.
+let asleep = false,
+  dozeT = 0;
+function doze() {
+  if (!room || !active || asleep) return;
+  asleep = true;
+  if (peer?.id === PREFIX + room) conn?.open ? peer.disconnect() : closeRoom();
+  dozeT = setTimeout(() => {
+    if ([...boxes.values()].some(b => b.state === 'going')) return;
+    const c = conn;
+    if (c) lost(c);
+    closeRoom();
+  }, 15000);
+}
+function rouse() {
+  if (!asleep) return;
+  asleep = false;
+  clearTimeout(dozeT);
+  if (!conn?.open) enter();
+  else if (peer?.disconnected && !peer.destroyed) peer.reconnect();
+}
+if (phone) document.addEventListener('visibilitychange', () => (document.hidden ? doze() : rouse()));
+function sit(seat, at) {
+  mem.us = { ...mem.us, seat: seat ? 1 : 0, seatAt: Math.min(at, Date.now()) };
+  keep('us');
+}
+// Both in one seat: whoever chose it last keeps it. A device that only typed the code (-1) moves over.
+function checkSeat(m) {
+  if (m.seat !== 0 && m.seat !== 1) return; // version 2
+  const mine = num(mem.us?.seatAt),
+    theirs = num(m.seatAt);
+  if (m.seat !== mySeat()) {
+    if (mine < 0) sit(mySeat(), 1);
+    return;
+  }
+  const [a, b] = [mem.history.length, num(m.seen)],
+    keeps = mine !== theirs ? mine > theirs : a !== b ? a > b : dev > str(m.dev, 10);
+  sit(keeps ? m.seat : 1 - m.seat, Math.max(mine, theirs, 1));
+}
 function enter() {
   clearTimeout(timer);
+  if (asleep) return;
   const old = peer;
   peer = null;
   old?.destroy();
@@ -25,20 +177,23 @@ function enter() {
   });
   p.on('connection', c => {
     if (c.label === 'moviedate-file') return; // files have their own channel, see incoming()
-    if (
-      c.metadata?.id !== undefined &&
-      conn?.open &&
-      conn.cid !== c.metadata.id &&
-      !(c.metadata.dev && conn.dev === c.metadata.dev) &&
-      Date.now() - lastSeen < 8000
-    ) {
-      c.on('open', () => {
-        c.send({ t: 'full' });
-        setTimeout(() => c.close(), 500);
-      });
-      return;
+    const m = c.metadata || {},
+      born = m.age >= 0 ? Date.now() - m.age : 0, // when that device was opened, in our clock
+      who = whoIs(m),
+      busy = conn?.open && conn.cid !== m.id && !(m.dev && conn.dev === m.dev) && Date.now() - lastSeen < 8000;
+    if (who === 'me') return born > since ? handOver(c) : refuse(c, { t: 'moved' });
+    if (who === '?') return refuse(c, { t: 'who', names: [them.name, myName] });
+    if (busy) {
+      if (!m.name) return refuse(c, { t: 'full' }); // version 2 can't tell whose device it is
+      if (born <= (conn.born || 0)) return refuse(c, { t: 'moved' });
+      conn.send({ t: 'moved' });
+      const old = conn;
+      setTimeout(() => old.close(), 1500);
+      swapped = true;
+      lost(old);
     }
-    wire(c, c.metadata?.id, c.metadata?.dev);
+    wire(c, m.id, m.dev);
+    c.born = born;
   });
   common(p);
   p.on('error', e => {
@@ -62,7 +217,12 @@ function joinAsGuest() {
   status('Joining…');
   p.on('open', () => {
     if (p === peer && !conn) {
-      wire(p.connect(PREFIX + room, { reliable: true, metadata: { id: me, dev } }));
+      wire(
+        p.connect(PREFIX + room, {
+          reliable: true,
+          metadata: { id: me, dev, name: myName, age: Date.now() - since },
+        }),
+      );
       later(15000);
     }
   });
@@ -81,7 +241,7 @@ function common(p) {
   });
   p.on('disconnected', () =>
     setTimeout(() => {
-      if (p === peer && !p.destroyed && p.disconnected)
+      if (p === peer && !p.destroyed && p.disconnected && !asleep)
         try {
           p.reconnect();
         } catch {}
@@ -105,13 +265,7 @@ function wire(c, cid, d) {
       if (c === conn) {
         sendInfo(true);
         send({ t: 'state', s: S });
-        send({ t: 'plan', list: mem.plan });
-        send({ t: 'watch', list: liveWatch() });
-        send({ t: 'seen', list: mem.history.map(outHist) });
-        send({ t: 'stk', list: mem.stickers });
-        send({ t: 'ids', list: mem.ids.filter(x => x.at > 1) }); // before the titles, so nothing shows twice
-        send({ t: 'ttl', list: mem.titles });
-        send({ t: 'adds', list: outAddons() });
+        lists().forEach(send);
         sent = '';
         if (ownSubs) sendSubs();
       }
@@ -131,14 +285,17 @@ function lost(c) {
   if (c !== conn) return;
   conn = null;
   them.file = null;
+  if (swapped) for (const b of boxes.values()) stopBox(b, `${them.name} switched to another device. Send it again.`);
+  const why = swapped ? `${them.name} switched to another device` : 'Connection lost, paused';
   typing(false);
   them.magnet = null;
   theirs.clear();
   if (S.playing) {
     S = { ...S, playing: false, hold: false, pos: target(), at: Date.now() };
     apply();
-    toast('Connection lost, paused');
-  }
+    toast(why);
+  } else if (swapped) toast(why);
+  swapped = false;
   status('Reconnecting…');
   showMode();
   if (peer?.id !== PREFIX + room || peer?.disconnected) later(1000);
@@ -204,10 +361,9 @@ function receive(m) {
           : null,
     };
     status(`${them.name} is here`, true);
-    if (mem.us && mem.us.partner !== them.name) {
-      mem.us.partner = them.name;
-      keep('us');
-    }
+    if (mem.us && mem.us.partner !== them.name) remind('partner', them.name);
+    if (m.dev && mem.us?.pdev !== m.dev) remind('pdev', str(m.dev, 10));
+    checkSeat(m);
     if (m.hello) say(`${them.name} is here`, 'sys');
     if (f && f.name !== was) {
       if (!(turn.by === me && same())) say(`${them.name} opened ${them.label || f.name}`, 'sys');
@@ -262,7 +418,7 @@ function receive(m) {
     };
   else if (m.t === 'typing') typing(true);
   else if (m.t === 'seat') {
-    remind('seat', m.x ? 1 : 0);
+    sit(m.x, num(m.at) || Date.now());
     drawHome();
   } else if (/^f(ile|get|ack|stop)$/.test(m.t) && helper) fileMessage(m);
   else if (m.t === 'emo' && EMO.some(e => e[0] === m.x)) fly(m.x, !!m.big, them.name);
@@ -278,20 +434,23 @@ function receive(m) {
     sub = { kind: 'them', id: 0 };
     say(`${them.name} shared subtitles`, 'sys');
   } else if (m.t === 'full') {
-    const c = conn;
-    conn = null;
-    c?.close();
-    peer?.destroy();
-    peer = null;
+    closeRoom();
     status('Movie Date is open on another device. Close it there.');
     later(12000);
-  }
+  } else if (m.t === 'swap') swapped = true;
+  else if (m.t === 'moved') stepBack('device');
+  else if (m.t === 'over') takeOver(m);
+  else if (m.t === 'who' && Array.isArray(m.names)) askWho(m.names.slice(0, 2).map(x => str(x, 20)));
 }
 const sendInfo = hello =>
   send({
     t: 'info',
     hello,
     name: myName,
+    dev,
+    seat: mySeat(),
+    seatAt: num(mem.us?.seatAt),
+    seen: mem.history.length,
     label: pack && chosen >= 0 ? titled() : '',
     files: !!helper,
     stickers: !!helper,

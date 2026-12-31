@@ -20,8 +20,9 @@ window.openMagnet = u => {
 function begin() {
   myName = mem.us.name;
   room = mem.us.room;
-  them.name = mem.us.partner || 'Your partner';
-  them.known = !!mem.us.partner;
+  // Version 2 could take your own other device for your partner.
+  them.known = !!mem.us.partner && !equal(mem.us.partner, myName);
+  them.name = them.known ? mem.us.partner : 'Your partner';
   store.set('moviedate:name', myName);
   $('pair').hidden = true;
   $('app').hidden = false;
@@ -29,6 +30,7 @@ function begin() {
   setCrop(mem.us?.crop || 'fit', true);
   status('Connecting…');
   setView('home');
+  since = Date.now();
   enter();
   if (pending) {
     look(pending);
@@ -40,7 +42,15 @@ $('enter').onsubmit = e => {
   if ($('step1').hidden) return begin();
   const c = clean($('code').value);
   if (c) return $('join').click();
-  mem.us = { ...mem.us, name: $('name').value.trim() || 'Me', room: rand(10), partner: '', seat: 0 };
+  mem.us = {
+    ...mem.us,
+    name: $('name').value.trim() || 'Me',
+    room: rand(10),
+    partner: '',
+    pdev: '',
+    seat: 0,
+    seatAt: 1,
+  };
   keep('us');
   flush();
   $('step1').hidden = true;
@@ -54,7 +64,7 @@ $('join').onclick = () => {
   $('pairmsg').hidden = !bad;
   $('pairmsg').textContent = 'That code isn’t complete. It has 10 letters and numbers.';
   if (bad) return $('code').focus();
-  mem.us = { ...mem.us, name: $('name').value.trim() || 'Me', room: c, partner: '', seat: 1 };
+  mem.us = { ...mem.us, name: $('name').value.trim() || 'Me', room: c, partner: '', pdev: '', seat: 1, seatAt: -1 };
   keep('us');
   flush();
   begin();
@@ -62,7 +72,7 @@ $('join').onclick = () => {
 $('codecopy').onclick = copyCode;
 $('goin').onclick = begin;
 function leave() {
-  mem.us = { ...mem.us, room: '', partner: '' };
+  mem.us = { ...mem.us, room: '', partner: '', pdev: '' };
   keep('us');
   flush();
   setTimeout(() => location.reload(), 500);
@@ -77,16 +87,17 @@ if (tabs)
     else if (e.data === 'yes' || e.data === 'busy') taken?.(e.data);
     else if (e.data === 'mine') stepBack();
   };
-function stepBack() {
+// why: 'device' when you're using your other device, otherwise another tab here took over
+function stepBack(why) {
   if (!active) return;
   active = false;
   track();
   flush();
   try {
-    sessionStorage.setItem('moved', 1);
+    sessionStorage.setItem('moved', why || 1);
   } catch {}
   peer?.destroy();
-  window.close();
+  if (!why) window.close();
   setTimeout(() => location.reload(), 300);
 }
 // For the program's own window. goodbye: leave properly before closing, unless a file is still being sent.
@@ -114,9 +125,9 @@ if (byLink) {
   } catch {}
 }
 async function alone() {
-  let moved = false;
+  let moved = '';
   try {
-    moved = !!sessionStorage.getItem('moved');
+    moved = sessionStorage.getItem('moved') || '';
   } catch {}
   const other =
     tabs &&
@@ -129,7 +140,7 @@ async function alone() {
   if (byLink && other === 'yes') {
     tabs.postMessage('mine');
     await nap(600);
-  } else if (tabs && (moved || other)) {
+  } else if (moved === 'device' || (tabs && (moved || other))) {
     $('pair').hidden = false;
     $('step1').hidden = true;
     $('pairmsg').hidden = false;
@@ -137,7 +148,9 @@ async function alone() {
       $('pairmsg').replaceChildren(
         other === 'busy'
           ? 'A movie is playing in another tab.'
-          : 'Movie Date is already open somewhere else on this device.',
+          : moved === 'device'
+            ? 'You’re using Movie Date on your other device.'
+            : 'Movie Date is already open somewhere else on this device.',
         make('button', {
           type: 'button',
           className: 'main',
@@ -150,7 +163,7 @@ async function alone() {
     try {
       sessionStorage.removeItem('moved');
     } catch {}
-    tabs.postMessage('mine');
+    tabs?.postMessage('mine');
     await nap(600);
     $('pair').hidden = $('pairmsg').hidden = true;
     $('step1').hidden = false;

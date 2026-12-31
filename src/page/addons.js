@@ -64,7 +64,7 @@ function addonsGot(list) {
     }
   });
   const fresh = news.filter(x => !x.gone);
-  if (fresh.length) toast(`${them.name} added ${fresh.map(x => x.name).join(' and ')} to search`);
+  if (fresh.length) toast(wasAdded(fresh[0], fresh.map(x => x.name).join(' and '), ' to search'));
   if (news.length) showAddons();
   checkAddons();
 }
@@ -157,7 +157,9 @@ const addonRows = () => [
     textContent: 'Stremio addons that Movie Date asks when you pick something to watch. You both use the same ones.',
   }),
   ...addons().flatMap(a => {
-    const who = a.own ? 'Only on this device' : `${a.by === dev ? 'You' : them.name} added it, for both of you`,
+    const who = a.own
+        ? 'Only on this device'
+        : `${a.by === mem.us?.pdev ? them.name : 'You'} added it, for both of you`,
       host = new URL(a.url).host;
     const row = make(
       'div',

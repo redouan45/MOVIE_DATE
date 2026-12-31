@@ -2,6 +2,15 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 3.0 (31 December 2026), Windows, Mac and Android
+- One room for your phone and your laptop: open Movie Date on the other one and it takes your place. The movie pauses for your partner, who sees why, and you carry on at the same moment
+- The device you left steps aside and never pushes back in. "Use it here instead" brings it back
+- Your own second device is no longer taken for your partner, and you each keep your own seat, also after typing the code
+- Your lists, hearts, notes and where you stopped move over too
+- A name that belongs to neither of you is asked about once
+- Android: the phone gives up the room when you leave the app, so it can't keep your laptop out
+- Everyone needs 3.0, on all devices. The two of you need different names
+
 ## 2.16 (31 December 2026), Windows, Mac and Android
 - Android: the chat is back below the movie. Only full screen shows just the reactions and stickers
 - Android: after full screen, the page no longer keeps room for the camera on the left

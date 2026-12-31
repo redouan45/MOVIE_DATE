@@ -43,7 +43,7 @@ const liveTitles = () => mem.titles.filter(x => !x.gone);
 const added = id => liveTitles().find(x => x.id === id);
 function titleAdd(t, quiet) {
   if (added(t.id)) return;
-  const x = { id: t.id, type: t.type, name: t.name, year: t.year || '', by: me, at: Date.now(), gone: false };
+  const x = { id: t.id, type: t.type, name: t.name, year: t.year || '', by: dev, at: Date.now(), gone: false };
   putShared('titles', 'id', [x]);
   send({ t: 'ttl', list: [x] });
   if (!quiet) {
@@ -61,7 +61,7 @@ function titleAdd(t, quiet) {
 function titleDrop(id) {
   const x = added(id);
   if (!x) return;
-  const y = { ...x, by: me, at: Math.max(Date.now(), x.at + 1), gone: true };
+  const y = { ...x, by: dev, at: Math.max(Date.now(), x.at + 1), gone: true };
   putShared('titles', 'id', [y]);
   send({ t: 'ttl', list: [y] });
 }
@@ -73,7 +73,7 @@ function titlesGot(list) {
     fresh = news.filter(x => !x.gone && !was.has(x.id)).pop();
   if (fresh) {
     homeTab = fresh.type === 'series' ? 'series' : 'movies';
-    toast(`${them.name} added ${fresh.name}`);
+    toast(wasAdded(fresh, fresh.name));
   }
   if (news.length) drawHome();
 }
@@ -85,7 +85,7 @@ const tieOf = h => mem.ids.find(x => x.h === h && !x.gone);
 function tie(h, t, more = {}) {
   const old = tieOf(h) || {};
   if (old.id === t.id && old.at > 1 && !more.eps) return;
-  const x = { h, id: t.id, type: t.type, name: t.name, year: t.year || '', uri: '', eps: {}, by: me, at: Date.now() };
+  const x = { h, id: t.id, type: t.type, name: t.name, year: t.year || '', uri: '', eps: {}, by: dev, at: Date.now() };
   Object.assign(x, old.id === t.id ? { uri: old.uri, eps: old.eps } : {}, more, { gone: false });
   if (old.id === x.id && old.at > 1 && JSON.stringify(old.eps) === JSON.stringify(x.eps)) return;
   putShared('ids', 'h', [x]);

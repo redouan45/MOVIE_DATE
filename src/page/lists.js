@@ -4,6 +4,9 @@ let shelf = [],
   theirs = new Map(),
   sent = ''; // progress here, and on the other side
 const known = new Set(); // saved movies the phone has been told about
+// It can also be from your own other device.
+const wasAdded = (x, name, where = '', did = 'added') =>
+  x.by === mem.us?.pdev ? `${them.name} ${did} ${name}${where}` : `${name} was ${did}${where}`;
 const inPlan = k => local.has(k);
 const live = () => mem.plan.filter(x => !x.gone);
 async function dl(x, on, keepIt) {
@@ -31,7 +34,7 @@ function planAdd(p, f) {
     title: p.title,
     ep: show(p) ? label(f) : '',
     size: f.size,
-    by: me,
+    by: dev,
     at: Date.now(),
   };
   mem.plan = [...mem.plan.filter(y => y.k !== x.k), x];
@@ -87,7 +90,7 @@ function planGot(list) {
   keep('plan');
   if (fresh) {
     homeTab = isSeries(fresh) ? 'series' : 'movies';
-    toast(`${them.name} added ${fresh.title}`);
+    toast(wasAdded(fresh, fresh.title));
   }
   drawHome();
 }
@@ -107,7 +110,7 @@ function watchAdd(p) {
       single,
       i: single ? p.vids[0].i : -1,
       tv: packIsSeries(p),
-      by: me,
+      by: dev,
       at: Date.now(),
     };
   mem.watch = [x, ...mem.watch.filter(y => y.k !== k)].slice(0, 80);
@@ -156,7 +159,7 @@ function watchGot(list) {
   keep('watch');
   if (fresh) {
     homeTab = watchIsSeries(fresh) ? 'series' : 'movies';
-    toast(`${them.name} saved ${fresh.title} for later`);
+    toast(wasAdded(fresh, fresh.title, ' for later', 'saved'));
   }
   drawHome();
 }
@@ -219,10 +222,11 @@ function histGot(list) {
   const o = 1 - mySeat();
   for (const x of list.slice(0, 100)) {
     if (!x || !/^[a-f0-9]{40}-\d{1,5}$/.test(x.k || '') || !/^magnet:\?/.test(x.uri || '')) continue;
-    const field = (src, w) =>
-      src && (w === 'heart' ? src[o] === true : typeof src[o] === 'string')
-        ? { [o]: w === 'heart' ? true : str(src[o], 24) }
+    const field = (src, w, s = o) =>
+      src && (w === 'heart' ? src[s] === true : typeof src[s] === 'string')
+        ? { [s]: w === 'heart' ? true : str(src[s], 24) }
         : {};
+    const own = (src, w) => field(src, w, 1 - o); // what you marked on your other device
     const y = {
       k: x.k,
       uri: str(x.uri, 8e3),
@@ -236,14 +240,17 @@ function histGot(list) {
       note: field(x.note, 'note'),
     };
     const mine = mem.history.find(h => h.k === y.k);
-    if (!mine) mem.history = [y, ...mem.history].slice(0, 100);
-    else {
+    if (!mine) {
+      y.heart = { ...own(x.heart, 'heart'), ...y.heart };
+      y.note = { ...own(x.note, 'note'), ...y.note };
+      mem.history = [y, ...mem.history].slice(0, 100);
+    } else {
       mine.gone = mine.gone || y.gone;
       mine.at = Math.max(mine.at, y.at);
       mine.title = mine.title || y.title;
       mine.ep = mine.ep || y.ep;
-      mine.heart = { ...mine.heart, ...y.heart };
-      mine.note = { ...mine.note, ...y.note };
+      mine.heart = { ...own(x.heart, 'heart'), ...mine.heart, ...y.heart };
+      mine.note = { ...own(x.note, 'note'), ...mine.note, ...y.note };
     }
   }
   keep('history');

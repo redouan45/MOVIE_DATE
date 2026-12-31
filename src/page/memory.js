@@ -30,6 +30,29 @@ function flush() {
 addEventListener('pagehide', flush);
 const key = f => `moviedate:${f.name}:${f.size}`;
 const mark = f => mem.marks[key(f)] ?? store.get(key(f)); // seconds, or "end"
+// Where you were on your other device, for the Continue card.
+function recentGot(r) {
+  if (!r || !/^[a-f0-9]{40}$/.test(r.hash) || !/^magnet:\?/.test(r.uri) || !r.uri.toLowerCase().includes(r.hash))
+    return;
+  if (mem.recent.some(x => x.hash === r.hash && x.at >= num(r.at))) return;
+  const x = {
+    hash: r.hash,
+    uri: str(r.uri, 8e3),
+    i: num(r.i),
+    name: str(r.name, 300),
+    size: num(r.size),
+    title: str(r.title, 200),
+    ep: str(r.ep, 160),
+    pos: num(r.pos),
+    dur: num(r.dur),
+    end: !!r.end,
+    next: r.next ? { i: num(r.next.i), ep: str(r.next.ep, 160) } : null,
+    at: Math.min(num(r.at), Date.now()),
+  };
+  mem.recent = [x, ...mem.recent.filter(y => y.hash !== x.hash)].slice(0, 24);
+  mem.marks[key(x)] = x.end ? 'end' : Math.round(x.pos);
+  keep('recent', 'marks');
+}
 function track() {
   if (!ready || !file || !(v.currentTime > 5)) return;
   const d = v.duration,

@@ -35,7 +35,9 @@ function typing(on) {
   if (on) ty = setTimeout(() => typing(false), 3500);
 }
 let tt = 0;
+let hush = false; // while your other device hands over its lists
 function toast(x) {
+  if (hush) return;
   // Dialogs and full screen cover everything else, so the message goes inside them.
   (document.querySelector('dialog[open]') || (fullNow() === stage ? stage : document.body)).append($('toast'));
   $('toast').textContent = x;

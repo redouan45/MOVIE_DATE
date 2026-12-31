@@ -195,8 +195,8 @@ function drawSettings() {
     {
       id: 'set-seat',
       onchange: e => {
-        remind('seat', e.target.selectedIndex);
-        send({ t: 'seat', x: 1 - e.target.selectedIndex });
+        sit(e.target.selectedIndex, Date.now());
+        send({ t: 'seat', x: 1 - e.target.selectedIndex, at: Date.now() });
         drawHome();
       },
     },
@@ -211,7 +211,7 @@ function drawSettings() {
       'label',
       {},
       make('span', { textContent: 'Your name' }),
-      make('small', { textContent: 'What your partner sees.' }),
+      make('small', { textContent: 'What your partner sees. Use the same name on all your devices.' }),
       make('input', {
         type: 'text',
         id: 'set-name',
@@ -232,7 +232,7 @@ function drawSettings() {
       'div',
       { className: 'us' },
       make('span', { textContent: `Room code: ${pretty(room)}` }),
-      make('small', { textContent: 'Needed only when one of you sets up a new device.' }),
+      make('small', { textContent: 'For setting up another device, like your phone and your laptop.' }),
       make('button', { type: 'button', textContent: 'Copy', onclick: copyCode }),
     ),
     make(
