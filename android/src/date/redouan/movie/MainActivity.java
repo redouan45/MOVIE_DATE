@@ -630,7 +630,8 @@ public class MainActivity extends Activity {
                 break;
         }
         if (!tv || !loaded || k == null) return super.dispatchKeyEvent(e);
-        if (e.getAction() == KeyEvent.ACTION_DOWN) js("window.tvMediaKey&&tvMediaKey('" + k + "')");
+        if (e.getAction() == KeyEvent.ACTION_DOWN)
+            js("window.tvMediaKey&&tvMediaKey('" + k + "'," + (e.getRepeatCount() > 0) + ")");
         return true;
     }
     @Override

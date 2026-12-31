@@ -159,6 +159,16 @@ async function player(page) {
   ok('settings fit the screen', wide <= 0);
   await page.click('#setx');
   await player(page);
+  // The page before this one is still the last one the engine knows, and this one takes its time to start.
+  const late = await browser.newPage();
+  await late.addInitScript(pretendPhone);
+  await page.close();
+  await late.route('**/settings', async r => {
+    await nap(4500);
+    await r.continue();
+  });
+  await late.goto(engine.url);
+  ok('a slow start doesn’t think it’s open twice', await until(() => shown(late, '#app'), 12));
   ok('no errors on the page', !errors.length, errors.join(' | '));
   await browser.close();
   await engine.stop();

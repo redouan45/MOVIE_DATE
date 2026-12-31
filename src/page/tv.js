@@ -26,6 +26,7 @@ const tvName = e => e.id || e.dataset.x || e.dataset.id || e.getAttribute('aria-
 const tvMovie = () => view === 'watch' && ready && tvScope()[0] === $('bar');
 const tvLast = new Map(); // what was selected on each screen
 let tvWas = '', // the screen we were on
+  tvAuto = null, // selected by itself, no button pressed since
   tvTyping = false; // the keyboard is open
 function tvPick(e) {
   if (!e) return;
@@ -49,7 +50,11 @@ function tvSettle() {
     place = tvPlace(),
     moved = place !== tvWas;
   tvWas = place;
-  if (now && now !== document.body && tvSeen(now) && tvScope().some(x => x.contains(now))) return;
+  if (now && now !== document.body && tvSeen(now) && tvScope().some(x => x.contains(now))) {
+    // A movie's page is still filling up. Its main button comes last, and that's the one you want.
+    const main = view === 'info' && now === tvAuto && !now.closest('.main') && $('ibtns').querySelector('.main');
+    return main && tvSeen(main) ? tvPick(main) : undefined;
+  }
   if (tvMovie()) return now?.blur();
   const all = tvAll(),
     was = tvLast.get(place);
@@ -65,7 +70,8 @@ function tvSettle() {
     epp: own.find(e => e.hasAttribute('aria-current')),
     infov: own.find(e => e.closest('.main')),
   }[tvScope()[0].id];
-  tvPick(first || own[0] || all[0]);
+  tvAuto = first || own[0] || all[0];
+  tvPick(tvAuto);
 }
 // The nearest one in that direction. Left and right stay on the same line.
 function tvMove(key) {
@@ -86,6 +92,8 @@ function tvMove(key) {
     const score = Math.max(0, gap) + off * 0.6 + Math.abs(a[low] + a[high] - b[low] - b[high]) * 0.02;
     if (score < least) [best, least] = [e, score];
   }
+  // Coming to the tabs, you start at the one that's open.
+  if (!side && best?.closest('#tabs')) best = document.querySelector('#tabs [aria-selected="true"]') || best;
   if (best) return (tvPick(best), true);
   if (!side) from.closest('#homev, #infov, #setl, .pop')?.scrollBy(0, back ? -160 : 160); // more to read
   return false;
@@ -159,18 +167,31 @@ const tvMedia = {
   MediaFastForward: () => jump(10),
   MediaTrackNext: () => $('next').hidden || $('next').click(),
 };
-window.tvMediaKey = k => {
+// A button that's held down repeats itself, and on a slow TV a short press can look like that too. Without a limit,
+// one press could skip to the end of the movie.
+let tvLately = 0;
+function tvTooSoon(held, pause) {
+  const now = performance.now();
+  if (held && now - tvLately < pause) return true;
+  tvLately = now;
+  return false;
+}
+window.tvMediaKey = (k, held) => {
   if (view !== 'watch' || !ready) return;
+  if (held && !/Rewind|Forward/.test(k)) return;
+  if (tvTooSoon(held, 250)) return;
   wake();
   tvMedia[k]?.();
 };
 let tvHeld = null; // a reaction whose button is still down
 function tvKey(e) {
+  tvAuto = null;
   const k = e.key,
     now = document.activeElement,
     text = now?.tagName === 'INPUT' && now.type !== 'range';
-  if (tvMedia[k]) return (window.tvMediaKey(k), true);
+  if (tvMedia[k]) return (window.tvMediaKey(k, e.repeat), true);
   if (/^Arrow/.test(k)) {
+    if (tvTooSoon(e.repeat, tvMovie() ? 250 : 120)) return true;
     tvTyping = false; // the keyboard would have kept it
     if (tvMovie()) {
       wake();

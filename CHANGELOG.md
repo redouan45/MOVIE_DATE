@@ -6,7 +6,9 @@ Version numbers are shared, but not every version came out for every device. The
 - Movie Date on Android TV and Google TV, with only the remote. It's the same app as for phones, and works together with 3.0 on other devices
 - On a TV: larger text and posters, movies always full screen, and a tile on the TV's home screen
 - On a TV: new versions are downloaded in the app, and Android asks whether to install them
-- Nothing new for phones, Windows and Mac
+- Fixed: on a slow device, Movie Date could say it was already open somewhere else while starting
+- Fixed: posters and dialogs in browsers from before 2022, like an old Android System WebView or Safari
+- Nothing else is new for phones, Windows and Mac
 
 ## 3.0 (31 December 2026), Windows, Mac and Android
 - One room for your phone and your laptop: open Movie Date on the other one and it takes your place. The movie pauses for your partner, who sees why, and you carry on at the same moment

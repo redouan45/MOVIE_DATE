@@ -170,10 +170,12 @@ async function alone() {
   }
   active = true;
 }
+let claimed = false; // before that, the engine still names the page that was open last
 const stillFront = async () => {
+  const sure = active && claimed;
   try {
     const x = await (await fetch('here/' + (active ? me : ''))).json();
-    if (active && x.front && x.front !== me) stepBack();
+    if (sure && active && x.front && x.front !== me) stepBack();
   } catch {}
 };
 setInterval(() => {
@@ -223,7 +225,9 @@ function watchData() {
   } catch {}
   if (cfg.missing) toast(NOFOLDER());
   try {
-    if ((await (await tellEngine('claim/' + me)).json()).wait) await nap(2600);
+    const { wait } = await (await tellEngine('claim/' + me)).json();
+    claimed = true;
+    if (wait) await nap(2600);
   } catch {} // another browser had it open: let it step back first
   if (byLink) await takeLink();
   if (mem.us?.room && mem.us.name) begin();

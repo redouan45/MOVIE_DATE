@@ -16,6 +16,16 @@ Element.prototype.replaceChildren ??= function (...all) {
 };
 if (phone) document.documentElement.classList.add('phone');
 if (tv) document.documentElement.classList.add('tv');
+// Browsers from before 2021 don't know these. A TV's WebView can be that old.
+if (!window.CSS?.supports('aspect-ratio', '1')) document.documentElement.classList.add('no-ratio');
+{
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute';
+  row.append(document.createElement('i'), document.createElement('i'));
+  document.body.append(row);
+  if (row.scrollHeight !== 1) document.documentElement.classList.add('no-gap');
+  row.remove();
+}
 // Writes only what's different, so the browser has nothing to draw again when nothing changed.
 const put = (el, text) => {
   if (el.textContent !== text) el.textContent = text;

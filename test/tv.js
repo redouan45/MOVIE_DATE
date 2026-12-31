@@ -178,7 +178,9 @@ const loaded = page => page.inside(() => ready && v.readyState >= 3);
   await tv.inside(() => tvPick($('magnet')));
   await type(seed.uri);
   await until(() => tv.inside(() => view === 'info' && !!document.querySelector('#ibtns .main')), 30);
-  ok('the movie’s main button is ready to press', (await settled()) !== '', await now());
+  await settled();
+  const main = () => tv.inside(() => document.activeElement.closest('#ibtns .main') !== null);
+  ok('the movie’s main button is ready to press', await main(), await now());
   await tv.inside(() => tvPick(document.querySelector('#ibtns .main')));
   await press('Enter');
   await her.click('#inv button', { timeout: 30000 });
@@ -241,10 +243,19 @@ const loaded = page => page.inside(() => ready && v.readyState >= 3);
     (await now()) === '' && (await tv.inside(() => stage.classList.contains('idle'))),
   );
 
-  await tv.evaluate(() => window.tvMediaKey('MediaPlayPause'));
+  await tv.evaluate(() => {
+    window.tvMediaKey('MediaPlayPause');
+    for (let i = 0; i < 5; i++) window.tvMediaKey('MediaPlayPause', true); // still held down
+  });
   ok('the remote’s pause button', await until(async () => (await film(tv)).paused && (await film(her)).paused, 5));
   await nap(500);
   ok('then the TV may rest', (await tv.evaluate(() => window.test.awake)) === false);
+  const before = (await film(tv)).at;
+  for (let i = 0; i < 20; i++) await tv.keyboard.down('ArrowLeft');
+  await tv.keyboard.up('ArrowLeft');
+  await nap(300);
+  const skipped = before - (await film(tv)).at;
+  ok('a held button can’t skip through the whole movie', skipped > 5 && skipped < 35, `${skipped.toFixed(1)} s`);
 
   // Over to the laptop and back
   const laptop = await visit(e3);
