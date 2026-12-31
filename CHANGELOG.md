@@ -2,9 +2,13 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.16 (31 December 2026), Windows, Mac and Android
+- Android: the chat is back below the movie. Only full screen shows just the reactions and stickers
+- Android: after full screen, the page no longer keeps room for the camera on the left
+
 ## 2.15 (31 December 2026), Windows, Mac and Android
 - Android: full screen really fills the screen, also around the camera. The red bars above and below the movie are gone
-- Android: only the reactions and stickers while you watch. Writing and sending files is on the Chat page
+- Android: only the reactions and stickers in full screen (in 2.15 also outside it, by mistake)
 - Android: less work in the background while downloading, and much less while waiting for Wi-Fi
 - Mac: full screen keeps the reactions and controls in Safari older than 16.4
 - The message on a paused movie no longer sits under the reactions on small screens

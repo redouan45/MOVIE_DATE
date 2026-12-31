@@ -11,8 +11,8 @@ BEGIN
   BEGIN
    VALUE "FileDescription", "Movie Date"
    VALUE "ProductName", "Movie Date by Redouan"
-   VALUE "FileVersion", "2.15"
-   VALUE "ProductVersion", "2.15"
+   VALUE "FileVersion", "2.16"
+   VALUE "ProductVersion", "2.16"
    VALUE "OriginalFilename", "Movie Date.exe"
   END
  END

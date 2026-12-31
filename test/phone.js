@@ -35,7 +35,16 @@ async function player(page) {
     ok(`${where}: reactions are there`, (await shown(page, '#emo')) && (await page.locator('#emo button').count()) > 8);
     ok(`${where}: no text box, file or Send button`, !(await shown(page, '#chat')) && !(await shown(page, '#msg')));
   };
-  await only('watching upright');
+  const upright = async when => {
+    ok(`${when}: reactions and chat are there`, (await shown(page, '#emo')) && (await shown(page, '#msg')));
+    await page.fill('#msg', when);
+    await page.click('#chat .main');
+    ok(`${when}: Send works, and says nobody’s there yet`, /isn’t connected yet/.test(await page.innerText('#toast')));
+    const at = id => page.evaluate(id => document.getElementById(id).getBoundingClientRect().left, id);
+    const lefts = [await at('home'), await at('seek')];
+    ok(`${when}: no empty room on the left`, Math.max(...lefts) < 24, lefts.join());
+  };
+  await upright('watching upright');
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/upright.png' });
   for (const [w, h] of [
     [844, 390],
@@ -69,9 +78,15 @@ async function player(page) {
   }
   await page.setViewportSize({ width: 384, height: 780 });
   await nap(300);
+  // Android can go on saying the camera takes room when it no longer does
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 33, top: 33 } });
+  await nap(300);
+  await upright('after full screen');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/upright2.png' });
   await page.click('#home');
   await page.click('#chatbtn');
-  ok('writing and files are still on the chat page', await until(() => shown(page, '#msg'), 3));
+  ok('and on the chat page', await until(() => shown(page, '#msg'), 3));
   await page.click('#shut');
 }
 (async () => {

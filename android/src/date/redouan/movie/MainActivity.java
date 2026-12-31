@@ -141,6 +141,7 @@ public class MainActivity extends Activity {
                 fullDone.onCustomViewHidden();
                 setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 immersive(false);
+                tellEdges();
             }
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
