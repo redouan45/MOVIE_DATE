@@ -1092,7 +1092,7 @@ progress.full::-moz-progress-bar {
   bottom: auto;
   top: max(66px, calc(env(safe-area-inset-top) + 60px));
 }
-#stage:fullscreen #toast {
+#stage.whole #toast {
   position: absolute;
   bottom: auto;
   top: 14px;
@@ -1151,7 +1151,8 @@ progress.full::-moz-progress-bar {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 44px 14px max(6px, env(safe-area-inset-bottom));
+  padding: 44px max(14px, env(safe-area-inset-right), var(--right, 0px)) max(6px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left), var(--left, 0px));
   background: linear-gradient(#0000, #00000024 35%, #0000007a);
   transition: opacity 0.25s;
   pointer-events: none;
@@ -1769,6 +1770,11 @@ aside.drop {
   bottom: 158px;
 }
 
+/* phones: only reactions while watching. Writing and sending files is on the chat page. */
+.phone #app[data-view='watch'] #chat {
+  display: none;
+}
+
 /* which parts show */
 #app:not([data-view='home']) #homev,
 #app:not([data-view='info']) #infov,
@@ -1936,6 +1942,32 @@ aside.drop {
   .row button {
     width: 41px;
   }
+}
+/* the big play button stays clear of what's below it */
+@media (max-height: 560px) {
+  #stage.docked #big {
+    bottom: 150px;
+    gap: 6px;
+    padding: 4px;
+  }
+  #stage.docked #big i {
+    width: 60px;
+    height: 60px;
+  }
+  .phone #stage.docked #big {
+    bottom: 112px;
+  }
+}
+.phone #bar #talk {
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 0;
+}
+.phone #stage.docked:not(.idle) #sub {
+  bottom: 136px;
+}
+.phone .docked .pop {
+  bottom: 126px;
+  max-height: calc(100% - 138px);
 }
 @media (max-height: 480px) and (orientation: landscape) {
   #app[data-view='watch']:not(.solo) {

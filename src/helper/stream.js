@@ -152,9 +152,12 @@ const used = () => {
   for (const me of tors.values()) if (me.t && me.t.pieceLength) n += me.have.size * me.t.pieceLength;
   return n;
 };
-const spare = me =>
-  (me.plan.size || savedOf(me.hash).length ? [...me.have.keys()].filter(i => !planned(me, i)).length : me.have.size) *
-  me.t.pieceLength;
+const spare = me => {
+  const planned = plannedIn(me);
+  let n = 0;
+  for (const i of me.have.keys()) if (!planned(i)) n++;
+  return n * me.t.pieceLength;
+};
 const report = () => {
   let free = null;
   try {
@@ -176,10 +179,15 @@ const report = () => {
     kept: LIB ? Object.values(mem.lib).reduce((a, e) => a + (e.done ? e.size : 0), 0) : 0,
   };
 };
-const shelf = () =>
-  LIB
+const shelf = () => {
+  const there = new Map(), // each folder is looked at once
+    has = root => {
+      if (!there.has(root)) there.set(root, isFolder(root));
+      return there.get(root);
+    };
+  return LIB
     ? Object.entries(mem.lib)
-        .filter(([, e]) => e.done && (!e.root || isFolder(e.root)))
+        .filter(([, e]) => e.done && (!e.root || has(e.root)))
         .map(([k, e]) => ({
           k,
           uri: e.uri,
@@ -193,3 +201,4 @@ const shelf = () =>
           ...(PHONE && { file: savedAt(e) }),
         }))
     : [];
+};

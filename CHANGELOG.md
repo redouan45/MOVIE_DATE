@@ -2,6 +2,15 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 2.15 (31 December 2026), Windows, Mac and Android
+- Android: full screen really fills the screen, also around the camera. The red bars above and below the movie are gone
+- Android: only the reactions and stickers while you watch. Writing and sending files is on the Chat page
+- Android: less work in the background while downloading, and much less while waiting for Wi-Fi
+- Mac: full screen keeps the reactions and controls in Safari older than 16.4
+- The message on a paused movie no longer sits under the reactions on small screens
+- The player and the home screen only redraw what changed
+- Cleaner code on all three: the Android, Windows and Mac programs are laid out readably, and unused parts are gone
+
 ## 2.14 (31 December 2026), Windows, Mac and Android
 - Movies and Series are posters now, with the year and the IMDb rating. Tap one for its page: description, seasons, episodes, and where you are
 - Add a whole show or a movie from search, without downloading anything. It's on the list for both of you. A new episode shows "New"

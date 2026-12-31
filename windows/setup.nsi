@@ -5,7 +5,7 @@ ManifestDPIAware true
 !include MUI2.nsh
 !include FileFunc.nsh
 !include LogicLib.nsh
-!define VERSION "2.14"
+!define VERSION "2.15"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Movie Date"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define CLASS "Software\Classes"
@@ -15,7 +15,7 @@ OutFile "${OUT}\MovieDate-Setup.exe"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 InstallDir ""
-VIProductVersion "2.14.0.0"
+VIProductVersion "2.15.0.0"
 VIAddVersionKey "ProductName" "Movie Date"
 VIAddVersionKey "FileDescription" "Movie Date Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"

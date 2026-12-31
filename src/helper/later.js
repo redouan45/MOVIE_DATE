@@ -30,9 +30,10 @@ async function plan(magnet, i, on, keepIt) {
       if (me.on.delete(i) && me.t.files) me.t.deselect(me.t.files[i]._startPiece, me.t.files[i]._endPiece, 0.5);
       if (!me.plan.size && me !== cur) shut(me);
       else if (me.t && me.t.ready && me.sel !== i) {
-        const f = me.t.files[i];
+        const f = me.t.files[i],
+          planned = plannedIn(me);
         for (let p = f._startPiece; p <= f._endPiece; p++)
-          if (me.have.has(p) && !planned(me, p) && !within(me, me.sel, p)) drop(me, p);
+          if (me.have.has(p) && !planned(p) && !within(me, me.sel, p)) drop(me, p);
       }
     } else if (!left.length) wipe(cur ? [cur.hash] : []);
   }
@@ -43,9 +44,10 @@ const within = (me, i, p) => {
   const f = me.t.files[i];
   return !!f && p >= f._startPiece && p <= f._endPiece;
 };
-const planned = (me, p) => {
-  for (const i of [...me.plan, ...savedOf(me.hash)]) if (within(me, i, p)) return true;
-  return false;
+// Pieces of a movie that's downloaded for later or saved. Gives a check, so the list is only looked up once.
+const plannedIn = me => {
+  const own = [...new Set([...me.plan, ...savedOf(me.hash)])];
+  return p => own.some(i => within(me, i, p));
 };
 // What you're watching comes first: other downloads wait until it's all here.
 function balance() {
@@ -112,7 +114,8 @@ function trim(me, all) {
   if (!spots.length && me.linger) spots.push(me.linger.p);
   if (!spots.length && !all) return;
   const goal = all ? 0 : limit(me),
-    loose = me.plan.size || savedOf(me.hash).length ? [...me.have].filter(([i]) => !planned(me, i)) : [...me.have];
+    planned = plannedIn(me),
+    loose = [...me.have].filter(([i]) => !planned(i));
   let used = loose.length * t.pieceLength;
   if (used <= goal) return;
   const back = set.cache ? pieces(me, 0.15) : 4,

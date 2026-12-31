@@ -470,7 +470,7 @@ function drawHome() {
     ['series', 'Series', series.length],
     ['hist', 'History', 0],
   ];
-  const buttons = tabs.map(([id, name, n]) =>
+  const buttons = tabs.map(([id, name]) =>
     row($('tabs'), 't' + id, 'tab', el => {
       const b = make('button', {
         type: 'button',

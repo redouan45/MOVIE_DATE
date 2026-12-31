@@ -64,4 +64,4 @@ function track() {
 }
 setInterval(() => {
   if (S.playing) track();
-}, 5000);
+}, 15000); // also when you pause, close or go back

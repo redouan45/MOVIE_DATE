@@ -9,6 +9,7 @@ const live = () => mem.plan.filter(x => !x.gone);
 async function dl(x, on, keepIt) {
   if (on) local.set(x.k, local.get(x.k) || { got: 0, looking: true });
   else local.delete(x.k);
+  drawnWith = '';
   drawHome();
   try {
     const r = await tellEngine('plan', JSON.stringify({ uri: x.uri, i: x.i, on, keep: !!keepIt })),
@@ -159,7 +160,6 @@ function watchGot(list) {
   }
   drawHome();
 }
-const openWatch = x => (x.single ? open(x.uri, x.i) : look(x.uri));
 const outHist = x => ({
   k: x.k,
   uri: x.uri,
@@ -258,6 +258,7 @@ function savePref(k, val) {
   if (k === 'vol') mem.us = { ...mem.us, vol: val };
   keep('prefs', ...(k === 'vol' ? ['us'] : []));
 }
+let drawnWith = ''; // what the home screen was last drawn with
 function took(d) {
   // Tell the phone about new movies, so its gallery and video apps find them.
   if (phone?.found)
@@ -275,7 +276,9 @@ function took(d) {
     phone?.busy(left.length > 0 || !!d.copying);
   } catch {}
   if (d.trouble && left.length) note(d.trouble);
-  drawHome();
+  const now = JSON.stringify([d.list, d.saved]);
+  if (now !== drawnWith) drawHome();
+  drawnWith = now;
 }
 setInterval(async () => {
   if (!helper || (!local.size && !live().length && !(cfg.library && view === 'home'))) return;

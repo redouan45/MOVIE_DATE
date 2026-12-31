@@ -8,6 +8,17 @@ let cfg = { buffer: 45, cushion: 6, always: 0 };
 const v = $('v'),
   stage = $('stage'),
   phone = window.MovieDatePhone;
+if (phone) document.documentElement.classList.add('phone');
+// Writes only what's different, so the browser has nothing to draw again when nothing changed.
+const put = (el, text) => {
+  if (el.textContent !== text) el.textContent = text;
+};
+const attr = (el, name, x) => {
+  if (el.getAttribute(name) !== x) el.setAttribute(name, x);
+};
+// Full screen has another name in Safari before 16.4.
+const fullNow = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const leaveFull = () => (document.exitFullscreen || document.webkitExitFullscreen).call(document);
 // Asks the program on this device. The header shows it's this page asking, not another website.
 const engine = (where, more) => fetch(where, { headers: { 'x-movie-date': '1' }, ...more });
 const tellEngine = (where, body, more) => engine(where, { method: 'POST', body, ...more });

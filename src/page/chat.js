@@ -37,9 +37,7 @@ function typing(on) {
 let tt = 0;
 function toast(x) {
   // Dialogs and full screen cover everything else, so the message goes inside them.
-  (document.querySelector('dialog[open]') || (document.fullscreenElement === stage ? stage : document.body)).append(
-    $('toast'),
-  );
+  (document.querySelector('dialog[open]') || (fullNow() === stage ? stage : document.body)).append($('toast'));
   $('toast').textContent = x;
   $('toast').classList.add('on');
   clearTimeout(tt);
@@ -61,17 +59,19 @@ function fly(x, big, who) {
   setTimeout(() => s.remove(), big ? 3600 : 2800);
 }
 // The message box lives in the side panel, and moves onto the movie when the panel isn't visible.
-const over = () => view === 'watch' && (!!document.fullscreenElement || $('app').classList.contains('solo'));
+const over = () => view === 'watch' && (!!fullNow() || $('app').classList.contains('solo'));
 function dock() {
   const o = over(),
     to = o ? $('bar') : document.querySelector('aside');
   if ($('talk').parentNode !== to) o ? to.prepend($('talk')) : to.append($('talk'));
   (o ? stage : document.querySelector('aside')).insertBefore($('typing'), o ? $('bar') : $('talk'));
-  (document.fullscreenElement === stage ? stage : document.body).append($('toast'));
+  const whole = fullNow() === stage;
+  (whole ? stage : document.body).append($('toast'));
   stage.classList.toggle('docked', o);
+  stage.classList.toggle('whole', whole);
   wake();
 }
-document.addEventListener('fullscreenchange', dock);
+for (const x of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(x, dock);
 $('shut').onclick = () => {
   $('app').classList.remove('chat');
   if (view === 'watch') $('app').classList.add('solo');

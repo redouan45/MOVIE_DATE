@@ -41,13 +41,19 @@ $('crop').onclick = () => {
   setCrop(CROPS[(i + 1) % CROPS.length][0]);
 };
 $('full').onclick = () => {
-  if (document.fullscreenElement) return document.exitFullscreen();
+  if (fullNow()) return leaveFull();
   if (stage.requestFullscreen)
     stage
       .requestFullscreen()
       .then(() => screen.orientation?.lock?.('landscape').catch(() => {}))
       .catch(() => {});
+  else if (stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
   else v.webkitEnterFullscreen?.();
+};
+// The phone app fills the whole screen, also around the camera, and says how much room that takes, so no button ends up there.
+window.phoneEdges = (left, right) => {
+  stage.style.setProperty('--left', left + 'px');
+  stage.style.setProperty('--right', right + 'px');
 };
 let it = 0;
 const wake = () => {
@@ -85,7 +91,7 @@ stage.addEventListener(
   true,
 );
 for (const x of ['pointermove', 'pointerdown', 'focusin']) stage.addEventListener(x, wake);
-v.addEventListener('click', e => {
+v.addEventListener('click', () => {
   if (matchMedia('(hover:hover)').matches) toggle();
 });
 stage.ondblclick = e => {
@@ -125,12 +131,21 @@ addEventListener('keydown', e => {
     f();
   }
 });
+function subtitle(t) {
+  const at = t - subOff,
+    now = [];
+  for (const c of cues) if (at >= c.a && at < c.b) now.push(c.x);
+  return now.join('\n');
+}
 function paint() {
   const d = dur(),
     t = drag ? +$('seek').value : Math.min(here(), d || 1e9);
-  $('seek').max = d || 1;
-  if (!drag) $('seek').value = t;
-  $('seek').style.setProperty('--p', d ? Math.min(1, t / d) : 0);
+  put($('sub'), subtitle(t));
+  if (S.playing && stage.classList.contains('idle')) return; // the controls are hidden
+  if (+$('seek').max !== (d || 1)) $('seek').max = d || 1;
+  if (!drag && (Math.abs($('seek').value - t) > d / 2000 || !t)) $('seek').value = t;
+  const p = String(d ? Math.round(Math.min(1, t / d) * 2000) / 2000 : 0);
+  if ($('seek').style.getPropertyValue('--p') !== p) $('seek').style.setProperty('--p', p);
   const ck = `${fmt(t)}|${fmt(d)}`;
   if ($('clock').dataset.t !== ck) {
     $('clock').dataset.t = ck;
@@ -140,17 +155,11 @@ function paint() {
       make('span', { textContent: fmt(d) }),
     );
   }
-  $('picon').setAttribute('d', S.playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z');
-  $('play').setAttribute('aria-label', S.playing ? 'Pause' : 'Play');
+  attr($('picon'), 'd', S.playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z');
+  attr($('play'), 'aria-label', S.playing ? 'Pause' : 'Play');
   const nx = !S.playing && ready && $('epp').hidden && $('ccp').hidden && d && t > d - 1.5 ? upNext() : null;
   $('next').hidden = !nx;
-  if (nx) $('next').textContent = `Next: ${label(nx)}`;
-  const st = t - subOff;
-  const x = cues
-    .filter(c => st >= c.a && st < c.b)
-    .map(c => c.x)
-    .join('\n');
-  if ($('sub').textContent !== x) $('sub').textContent = x;
+  if (nx) put($('next'), `Next: ${label(nx)}`);
   if (!S.playing) stage.classList.remove('idle');
 }
 setInterval(() => {

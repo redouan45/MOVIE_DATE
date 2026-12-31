@@ -17,6 +17,63 @@ function pretendPhone() {
     pickFolder: () => setTimeout(() => window.phoneFolder(window.test.picks), 50),
   };
 }
+const shown = (page, id) => page.locator(id).isVisible();
+// Do two things on the screen cover each other?
+const cross = (page, a, b) =>
+  page.evaluate(
+    ([a, b]) => {
+      const [x, y] = [a, b].map(q => document.querySelector(q).getBoundingClientRect());
+      return x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;
+    },
+    [a, b],
+  );
+async function player(page) {
+  await page.locator('#movies .card').first().click();
+  await page.click('#ibtns .main');
+  await page.waitForFunction(() => v.readyState >= 2, null, { timeout: 30000 });
+  const only = async where => {
+    ok(`${where}: reactions are there`, (await shown(page, '#emo')) && (await page.locator('#emo button').count()) > 8);
+    ok(`${where}: no text box, file or Send button`, !(await shown(page, '#chat')) && !(await shown(page, '#msg')));
+  };
+  await only('watching upright');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/upright.png' });
+  for (const [w, h] of [
+    [844, 390],
+    [640, 360],
+  ]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.click('#full');
+    await until(() => page.evaluate(() => !!document.fullscreenElement), 5);
+    await page.evaluate(() => window.phoneEdges(33, 0));
+    await nap(300);
+    await only(`full screen ${w}×${h}`);
+    const box = await page.evaluate(() => {
+      const r = document.getElementById('stage').getBoundingClientRect(),
+        x = v.getBoundingClientRect();
+      return [r, x].map(r => [r.x, r.y, r.width, r.height].map(Math.round).join()).join(' ');
+    });
+    ok('the player covers the whole screen', box === `0,0,${w},${h} 0,0,${w},${h}`, box);
+    ok('the big button and its text stay clear of the reactions', !(await cross(page, '#big', '#talk')));
+    const left = await page.evaluate(() =>
+      Math.min(
+        ...[...document.querySelectorAll('#bar button, #bar input')]
+          .map(b => b.getBoundingClientRect())
+          .filter(r => r.width)
+          .map(r => r.left),
+      ),
+    );
+    ok('no button is under the camera', left >= 33, left);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/full${w}.png` });
+    await page.evaluate(() => document.exitFullscreen());
+    await nap(300);
+  }
+  await page.setViewportSize({ width: 384, height: 780 });
+  await nap(300);
+  await page.click('#home');
+  await page.click('#chatbtn');
+  ok('writing and files are still on the chat page', await until(() => shown(page, '#msg'), 3));
+  await page.click('#shut');
+}
 (async () => {
   const seed = await share(makeFilm(path.join(temp(), NAME), { seconds: 40, rate: 3 }), 9331);
   const storage = temp(),
@@ -86,7 +143,7 @@ function pretendPhone() {
   );
   ok('settings fit the screen', wide <= 0);
   await page.click('#setx');
-  await nap(300);
+  await player(page);
   ok('no errors on the page', !errors.length, errors.join(' | '));
   await browser.close();
   await engine.stop();

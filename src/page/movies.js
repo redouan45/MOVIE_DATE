@@ -39,7 +39,7 @@ const make = (tag, props, ...kids) => {
 
 function setView(x) {
   if (view === 'watch' && x !== 'watch' && going()) commit(false, here(), 'went back to the home screen');
-  if (view === 'watch' && x !== 'watch' && document.fullscreenElement) document.exitFullscreen();
+  if (view === 'watch' && x !== 'watch' && fullNow()) leaveFull();
   view = x;
   $('app').dataset.view = x;
   $('home').hidden = x === 'home';
@@ -76,15 +76,16 @@ function showMode() {
   const f = pack?.vids.find(f => f.i === chosen),
     w = view === 'watch';
   $('wait').hidden = ready;
-  $('wtitle').textContent = f ? (show() ? label(f) : pack.title) : 'Opening…';
+  put($('wtitle'), f ? (show() ? label(f) : pack.title) : 'Opening…');
   $('epbar').hidden = !show();
   const inv = invite();
   $('inv').hidden = !inv || w;
   if (inv) {
-    $('inv').firstChild.textContent = them.label
-      ? `${them.name} opened “${them.label}”`
-      : `${them.name} is opening something to watch`;
-    $('inv').lastChild.textContent = 'Watch together';
+    put(
+      $('inv').firstChild,
+      them.label ? `${them.name} opened “${them.label}”` : `${them.name} is opening something to watch`,
+    );
+    put($('inv').lastChild, 'Watch together');
   }
   const alone = !conn?.open,
     waitFor = !alone && !(same() && them.file);
@@ -100,20 +101,26 @@ function showMode() {
   );
   const x = both(),
     left = x && x.known ? Math.min(LONGEST, x.wait <= LONGEST ? x.wait : x.soon) : 0;
-  $('bigs').textContent = hold
-    ? `${left > 8 ? `${x.wait > LONGEST ? 'Up to' : 'About'} ${span(left)}, so it stops less. ` : ''}Tap to play anyway.`
-    : verdict();
-  $('bigt').textContent = hold
-    ? S.by === me && !(x?.two && x.who !== 'Your')
-      ? 'Loading more of the movie'
-      : `Loading more for ${them.name}`
-    : alone
-      ? `${them.name} isn’t here. You can still watch.`
-      : waitFor
-        ? `${them.name} is still loading it`
-        : here() > 1
-          ? `${fmt(here())}, ${them.name} is ready`
-          : `${them.name} is ready`;
+  put(
+    $('bigs'),
+    hold
+      ? `${left > 8 ? `${x.wait > LONGEST ? 'Up to' : 'About'} ${span(left)}, so it stops less. ` : ''}Tap to play anyway.`
+      : verdict(),
+  );
+  put(
+    $('bigt'),
+    hold
+      ? S.by === me && !(x?.two && x.who !== 'Your')
+        ? 'Loading more of the movie'
+        : `Loading more for ${them.name}`
+      : alone
+        ? `${them.name} isn’t here. You can still watch.`
+        : waitFor
+          ? `${them.name} is still loading it`
+          : here() > 1
+            ? `${fmt(here())}, ${them.name} is ready`
+            : `${them.name} is ready`,
+  );
   paint();
 }
 $('big').onclick = () => toggle();

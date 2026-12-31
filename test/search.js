@@ -197,7 +197,7 @@ http
   ok('and trying again works', await says('#ieps', /Some Show/));
   await page.click('#home');
   await page.click('#setb');
-  await page.getByText('Good Addon').scrollIntoViewIfNeeded();
+  await page.locator('#setl').getByText('Good Addon').scrollIntoViewIfNeeded();
   await picture(page, 'settings.png');
   await page.locator('#setl .us', { hasText: 'Good Addon' }).getByText('Remove').click();
   ok('Settings can remove it', await until(async () => (await engine.get('memory')).addons.every(a => a.gone), 4));
