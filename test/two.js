@@ -70,6 +70,19 @@ async function apart(a, b) {
   gap = Math.abs((await film(a)).at - (await film(b)).at);
   ok('at the same picture', gap < 0.1, `${Math.round(gap * 1000)} ms apart`);
 
+  const middle = () => {
+    const [x, y] = ['stage', 'big'].map(id => document.getElementById(id).getBoundingClientRect());
+    return [x.x + x.width / 2 - y.x - y.width / 2, x.y + x.height / 2 - y.y - y.height / 2].map(Math.round).join();
+  };
+  ok('the big play button is in the middle', (await a.evaluate(middle)) === '0,0', await a.evaluate(middle));
+  await a.click('#full');
+  await nap(600);
+  const whole = () => document.fullscreenElement === stage && stage.clientWidth === innerWidth;
+  ok('full screen covers it all', (await a.evaluate(whole)) && (await a.evaluate(middle)) === '0,0');
+  ok('with reactions and chat on a computer', (await a.isVisible('#emo')) && (await a.isVisible('#msg')));
+  await a.evaluate(() => document.exitFullscreen());
+  await nap(600);
+
   await a.fill('#msg', 'Hello there');
   await a.press('#msg', 'Enter');
   ok('chat arrives', await until(async () => /Hello there/.test(await text(b, 'log')), 5));
