@@ -2,12 +2,12 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
-## 3.1 (31 December 2026), Android, Windows and Mac
+## 3.1.1 (31 December 2026), Android, Windows and Mac
 - Movie Date on Android TV and Google TV, with only the remote. It's the same app as for phones, and works together with 3.0 on other devices
 - On a TV: larger text and posters, movies always full screen, and a tile on the TV's home screen
 - On a TV: new versions are downloaded in the app, and Android asks whether to install them
 - Fixed: movies couldn’t be read on 32-bit Android devices, which many TVs are
-- When a movie can’t be read, the message says why
+- When a movie can’t be read, the message says why, and in which version
 - Fixed: on a slow device, Movie Date could say it was already open somewhere else while starting
 - Fixed: posters and dialogs in browsers from before 2022, like an old Android System WebView or Safari
 - Nothing else is new for phones, Windows and Mac

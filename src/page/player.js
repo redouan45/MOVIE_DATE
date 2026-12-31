@@ -72,17 +72,18 @@ async function run(t, clear) {
     const k = torrent.s !== null ? rand(20) : '';
     if (k) listen(k, c.signal, torrent);
     const res = await fetch(
-        `mse/${src}?ss=${Math.max(0, t - 1).toFixed(3)}&a=${a}&x=${convert ? 1 : 0}${hv ? '&tag=hvc1' : ''}${k ? `&s=${torrent.s}&k=${k}` : ''}`,
-        { signal: c.signal },
-      ),
-      rd = res.body.getReader();
+      `mse/${src}?ss=${Math.max(0, t - 1).toFixed(3)}&a=${a}&x=${convert ? 1 : 0}${hv ? '&tag=hvc1' : ''}${k ? `&s=${torrent.s}&k=${k}` : ''}`,
+      { signal: c.signal },
+    );
+    if (!res.ok) throw Error((await res.json().catch(() => ({}))).error || 'Couldn’t read this video. (no answer)');
+    const rd = res.body.getReader();
     let head = new Uint8Array(0),
       got = !!sb;
     for (;;) {
       const { done, value } = await rd.read();
       if (!live()) return;
       if (done) {
-        if (!sb) throw Error('Couldn’t read this video.');
+        if (!sb) throw Error('Couldn’t read this video. (nothing to play in it)');
         await idle(sb);
         if (live() && m.readyState === 'open') m.endOfStream();
         return;
@@ -101,7 +102,7 @@ async function run(t, clear) {
               break;
             }
           if (k < 0) {
-            if (j.length > 5e6) throw Error('Couldn’t read this video.');
+            if (j.length > 5e6) throw Error('Couldn’t read this video. (no H.264 details)');
             continue;
           }
           codec = 'avc1.' + [...j.slice(k + 5, k + 8)].map(x => x.toString(16).padStart(2, '0')).join('');

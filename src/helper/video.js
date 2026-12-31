@@ -1,5 +1,14 @@
 // ---------- ffmpeg: looking inside a movie, and repackaging or converting it
 const src = i => `http://127.0.0.1:${PORT}/raw/${i}`; // i has been checked by localFile or find
+// The reason and the version are in the message, so a photo of the screen is enough to find out what's wrong.
+const unreadable = why => Error(`Couldn’t read this video. (${why}, version ${VERSION})`),
+  lastLine = x =>
+    x
+      .trim()
+      .split('\n')
+      .pop()
+      .replace(/http:\/\/127\.0\.0\.1\S*\s*/, '')
+      .slice(0, 80);
 function probe(i) {
   return new Promise((ok, no) => {
     const me = localFile(i) ? {} : find(i).me;
@@ -17,13 +26,7 @@ function probe(i) {
       const d = /Duration: (\d+):(\d+):([\d.]+)/.exec(x),
         v = /Stream #0:\d+.*?: Video: (\w+)(.*)/.exec(x);
       if (!d || !v) {
-        const last = x
-          .trim()
-          .split('\n')
-          .pop()
-          .replace(/^.*127\.0\.0\.1\S*\s*/, '');
-        const why = late ? 'It took too long to load.' : `(${signal || last.slice(0, 80) || 'code ' + code})`;
-        return no(Error(`Couldn’t read this video. ${why}`));
+        return no(unreadable(late ? 'it took too long to load' : signal || lastLine(x) || 'code ' + code));
       }
       const audio = [...x.matchAll(/Stream #0:\d+(?:\[\w+\])?(?:\((\w+)\))?: Audio: (\w+)/g)].map((m, n) => ({
         n,
@@ -155,10 +158,21 @@ function mse(req, res, i, q) {
     err = (err + d).slice(-500);
   });
   p.on('error', () => res.destroy());
-  p.on('close', c => {
-    if (c) console.log('Converter:', err.trim());
+  // The answer only starts with the first piece of video, so that a converter that makes nothing can still be reported.
+  let gone = false;
+  p.stdout.once('data', d => {
+    res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' });
+    res.write(d);
+    p.stdout.pipe(res);
   });
-  res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' });
-  p.stdout.pipe(res);
-  res.on('close', () => p.kill('SIGKILL'));
+  p.on('close', (code, signal) => {
+    if (gone) return;
+    if (code || signal) console.log('Converter:', signal || code, err.trim());
+    if (!res.headersSent)
+      end(res, 500, { error: unreadable('converting: ' + (signal || lastLine(err) || 'code ' + code)).message });
+  });
+  res.on('close', () => {
+    gone = true;
+    p.kill('SIGKILL');
+  });
 }
