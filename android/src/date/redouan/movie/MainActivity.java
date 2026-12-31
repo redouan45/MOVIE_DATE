@@ -420,7 +420,8 @@ public class MainActivity extends Activity {
                 try {
                     File dir = new File(getFilesDir(), "engine");
                     dir.mkdirs();
-                    for (String n : new String[] {"helper.cjs", "index.html"}) copy(n, new File(dir, n));
+                    for (String n : new String[] {"helper.cjs", "index.html"})
+                        pipe(getAssets().open(n), new FileOutputStream(new File(dir, n)));
                     File space = getExternalFilesDir(null);
                     if (space == null) space = getFilesDir();
                     String ff = getApplicationInfo().nativeLibraryDir + "/libffmpeg.so";
@@ -446,15 +447,6 @@ public class MainActivity extends Activity {
                 }
             }
         }, "engine", 8 << 20).start();
-    }
-    void copy(String n, File to) throws IOException {
-        InputStream in = getAssets().open(n);
-        OutputStream out = new FileOutputStream(to);
-        byte[] b = new byte[65536];
-        int k;
-        while ((k = in.read(b)) > 0) out.write(b, 0, k);
-        out.close();
-        in.close();
     }
     void waitForEngine() {
         new Thread(new Runnable() {

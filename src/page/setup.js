@@ -8,6 +8,11 @@ let cfg = { buffer: 45, cushion: 6, always: 0 };
 const v = $('v'),
   stage = $('stage'),
   phone = window.MovieDatePhone;
+// Missing in Safari before 14 and in old Android WebViews.
+Element.prototype.replaceChildren ??= function (...all) {
+  this.textContent = '';
+  this.append(...all);
+};
 if (phone) document.documentElement.classList.add('phone');
 // Writes only what's different, so the browser has nothing to draw again when nothing changed.
 const put = (el, text) => {

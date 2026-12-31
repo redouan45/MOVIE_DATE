@@ -287,7 +287,7 @@ function drawSettings() {
   $('setl').scrollTop = top;
 }
 // ---- phone: the folder for finished movies
-const folderName = dir => dir.replace(/^\/storage\/emulated\/0\//, '').replaceAll('/', ' > ');
+const folderName = dir => dir.replace(/^\/storage\/emulated\/0\//, '').replace(/\//g, ' > ');
 const NOFOLDER = () =>
   `“${folderName(cfg.missing)}” can’t be used right now, so new movies go to ${folderName(cfg.library)}.`;
 async function moveTo(dir) {

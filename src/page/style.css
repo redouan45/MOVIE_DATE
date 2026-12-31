@@ -1001,12 +1001,13 @@ progress.full::-moz-progress-bar {
   max-width: 46ch;
   color: var(--light);
 }
+/* in the middle of the picture; --up is the height of what's below it */
 #big {
   position: absolute;
-  inset: 0;
-  margin: auto;
-  width: fit-content;
-  height: fit-content;
+  top: calc(50% - var(--up, 0px) / 2);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
   display: grid;
   justify-items: center;
   gap: 10px;
@@ -1053,11 +1054,11 @@ progress.full::-moz-progress-bar {
 #next,
 #tap {
   position: absolute;
-  inset: 0;
-  margin: auto;
+  top: calc(50% - var(--up, 0px) / 2);
+  left: 50%;
+  transform: translate(-50%, -50%);
   width: max-content;
   max-width: 80%;
-  height: fit-content;
   min-height: 60px;
   padding: 10px 24px;
   font-size: 18px;
@@ -1901,7 +1902,7 @@ aside.drop {
     height: 36px;
   }
   #app[data-view='watch']:not(.solo) #big {
-    bottom: 64px;
+    --up: 64px;
     padding: 4px;
     gap: 6px;
     max-width: 94%;
@@ -1946,7 +1947,7 @@ aside.drop {
 /* the big play button stays clear of what's below it */
 @media (max-height: 560px) {
   #stage.docked #big {
-    bottom: 150px;
+    --up: 150px;
     gap: 6px;
     padding: 4px;
   }
@@ -1955,7 +1956,7 @@ aside.drop {
     height: 60px;
   }
   .phone #stage.docked #big {
-    bottom: 112px;
+    --up: 112px;
   }
 }
 .phone #bar #talk {

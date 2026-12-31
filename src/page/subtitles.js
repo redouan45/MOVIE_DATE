@@ -16,7 +16,7 @@ function clearSubs() {
   subOff = 0;
   sub = { kind: 'off', id: 0 };
 }
-const LANGS = new Intl.DisplayNames(['en'], { type: 'language' }),
+const LANGS = Intl.DisplayNames && new Intl.DisplayNames(['en'], { type: 'language' }), // without it, languages show as their code
   lang = x => {
     try {
       return x && x !== 'und' ? LANGS.of(x) : '';

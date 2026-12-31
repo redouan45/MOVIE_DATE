@@ -8,7 +8,9 @@ Version numbers are shared, but not every version came out for every device. The
 - Android: less work in the background while downloading, and much less while waiting for Wi-Fi
 - Mac: full screen keeps the reactions and controls in Safari older than 16.4
 - The message on a paused movie no longer sits under the reactions on small screens
-- The player and the home screen only redraw what changed
+- The player and the home screen only redraw what changed: about 60% less work while a movie is open
+- The page also opens in older versions of Safari and Android's browser part, where 2.14 stayed blank
+- Android: no big grey play picture before a movie starts
 - Cleaner code on all three: the Android, Windows and Mac programs are laid out readably, and unused parts are gone
 
 ## 2.14 (31 December 2026), Windows, Mac and Android

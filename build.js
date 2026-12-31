@@ -64,18 +64,30 @@ esbuild.buildSync({
   logLevel: 'warning',
 });
 
+// The page also has to work in an older Safari (macOS 10.15) or Android WebView, so newer spellings are translated.
+// Only the spaces go: every name stays as it is, because the tests and the phone app use them.
+const light = (code, loader) =>
+  esbuild.transformSync(code, {
+    loader,
+    target: ['chrome80', 'safari13.1'],
+    supported: { destructuring: true }, // esbuild avoids it for a rare Safari bug that doesn't concern this code
+    minifyWhitespace: true,
+    charset: 'utf8',
+    logLevel: 'warning',
+  }).code;
+
 const parts = {
   FONTS:
     font('Limelight', '@fontsource/limelight/files/limelight-latin-400-normal.woff2') +
     font('Figtree', '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2', 'font-weight:300 900;'),
-  STYLE: read('src/page/style.css').replace(
+  STYLE: light(read('src/page/style.css'), 'css').replace(
     'cat.png',
     'data:image/png;base64,' + fs.readFileSync(at('src/page/cat.png')).toString('base64'),
   ),
   PEERJS:
     '/* PeerJS 1.5.5, MIT licence, peerjs.com */\n' +
     read('node_modules/peerjs/dist/peerjs.min.js').replace(/\n?\/\/# sourceMappingURL.*/, ''),
-  SCRIPT: `{\n${join('page', PAGE)}}`,
+  SCRIPT: `{\n${light(join('page', PAGE), 'js')}}`,
 };
 const page = read('src/page/index.html').replace(/\/\*(FONTS|STYLE|PEERJS|SCRIPT)\*\//g, (_, name) => parts[name]);
 fs.writeFileSync(at('dist/index.html'), page);
