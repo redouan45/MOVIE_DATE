@@ -7,15 +7,24 @@ function probe(i) {
     me.pinning = true; // the parts read here (the file's index) are needed again on every skip
     const p = spawn(FF, ['-hide_banner', '-i', src(i)], { windowsHide: true });
     let x = '';
-    const timer = setTimeout(() => p.kill(), 120e3);
+    let late = false;
+    const timer = setTimeout(() => ((late = true), p.kill()), 120e3);
     p.stderr.on('data', d => (x += d));
     p.on('error', no);
-    p.on('close', () => {
+    p.on('close', (code, signal) => {
       clearTimeout(timer);
       me.pinning = false;
       const d = /Duration: (\d+):(\d+):([\d.]+)/.exec(x),
         v = /Stream #0:\d+.*?: Video: (\w+)(.*)/.exec(x);
-      if (!d || !v) return no(Error('Couldn’t read this video.'));
+      if (!d || !v) {
+        const last = x
+          .trim()
+          .split('\n')
+          .pop()
+          .replace(/^.*127\.0\.0\.1\S*\s*/, '');
+        const why = late ? 'It took too long to load.' : `(${signal || last.slice(0, 80) || 'code ' + code})`;
+        return no(Error(`Couldn’t read this video. ${why}`));
+      }
       const audio = [...x.matchAll(/Stream #0:\d+(?:\[\w+\])?(?:\((\w+)\))?: Audio: (\w+)/g)].map((m, n) => ({
         n,
         lang: m[1] || '',
