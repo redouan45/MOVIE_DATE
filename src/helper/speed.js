@@ -71,6 +71,25 @@ setInterval(() => {
     if (me.tries.length > 12) me.tries.shift();
   }
 }, 1000);
+// On a TV, downloading at full speed costs the picture its smoothness. With 90 seconds ready, twice what the movie needs is
+// plenty, until there are only 45 left.
+let easy = false;
+function takeItEasy() {
+  const me = cur,
+    t = me && me.t,
+    r = me && ([...me.readers].find(r => r.video) || me.linger);
+  let secs = 0;
+  if (r && t.ready && !t.destroyed && me.rate && Date.now() - me.told < 15e3) {
+    let p = r.p;
+    while (p <= r.last && t.bitfield.get(p)) p++;
+    secs = ((p - r.p) * t.pieceLength) / me.rate;
+  }
+  const to = secs > (easy ? 45 : 90);
+  if (to) client.throttleDownload(Math.max(3e5, me.rate * 2));
+  else if (easy) client.throttleDownload(-1);
+  easy = to;
+}
+if (TV) setInterval(takeItEasy, 1000);
 const pace = me => (me.tries.length < 5 ? null : me.tries.reduce((a, b) => a + b, 0) / me.tries.length);
 // How long to wait at this speed so the rest never has to stop. "wait" is for the whole movie, "soon" for the next 10 minutes.
 function outlook(me, at, ahead, dur) {

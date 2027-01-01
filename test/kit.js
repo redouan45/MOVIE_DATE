@@ -113,12 +113,12 @@ function pretendPlayer() {
   p.say = say;
   setInterval(say, 500);
   return {
-    movieOpen(n, url, at, sound, live) {
+    movieOpen(n, url, at, sound, dur) {
       p.film?.remove();
       Object.assign(p, { n, want: false });
-      p.opened.push({ url, at, sound, live });
+      p.opened.push({ url, at, sound, dur });
       const f = (p.film = document.createElement('video'));
-      if (p.refuse.includes(live ? 'sound' : 'whole')) return void setTimeout(say, 50, { is: 'trouble' });
+      if (p.refuse.includes(dur ? 'sound' : 'whole')) return void setTimeout(say, 50, { is: 'trouble' });
       f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:-1';
       f.src = url;
       f.currentTime = at;

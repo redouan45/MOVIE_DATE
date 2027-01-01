@@ -169,6 +169,12 @@ function shut(me) {
     gone.set(me.hash, p);
   }
 }
+// On a TV, when you're done with a movie: nothing of it stays, except downloads for later from before.
+function done() {
+  if (cur && !cur.plan.size) shut(cur);
+  cur = null;
+  wipe(tors.keys(), true);
+}
 function use(me) {
   // the one being watched; anything else that isn't downloaded for later is closed
   cur = me;

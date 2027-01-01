@@ -167,6 +167,7 @@ setInterval(async () => {
         )
       ).json();
     report(on ? x : null);
+    if (tv && S.playing && stage.classList.contains('idle')) return; // nothing of this is on the screen
     if (x.peers === undefined) {
       if (busy && pack === null) loading('Looking for people sharing this…');
       if (x.trouble && torrent) {

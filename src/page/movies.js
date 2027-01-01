@@ -219,13 +219,17 @@ function drawSheet() {
         textContent: +at > 30 ? 'Continue watching' : 'Watch now',
         onclick: () => open(p.uri, f.i),
       }),
-      make('button', {
-        textContent: on ? 'Remove the download' : 'Download for later',
-        onclick: () => {
-          on ? planDrop(k) : planAdd(p, f);
-          on ? drawSheet() : setView('home');
-        },
-      }),
+      ...(on || !tv
+        ? [
+            make('button', {
+              textContent: on ? 'Remove the download' : 'Download for later',
+              onclick: () => {
+                on ? planDrop(k) : planAdd(p, f);
+                on ? drawSheet() : setView('home');
+              },
+            }),
+          ]
+        : []),
       make('button', {
         className: 'quiet',
         textContent: onWatch(p.hash) ? 'Saved for later ✓' : 'Save for later',
@@ -245,7 +249,7 @@ function drawSheet() {
   const next = mem.recent.find(r => r.hash === p.hash),
     to = !hit && next && (next.end ? next.next : { i: next.i, ep: next.ep });
   $('iload').textContent =
-    `${p.vids.length} ${numbered(p) ? 'episodes' : 'videos'}. ${tv ? 'Choose' : 'Tap'} one to watch it, or the arrow to download it for later.${phoneData ? ' You’re on mobile data.' : ''}`;
+    `${p.vids.length} ${numbered(p) ? 'episodes' : 'videos'}. ${tv ? 'Choose one to watch it.' : 'Tap one to watch it, or the arrow to download it for later.'}${phoneData ? ' You’re on mobile data.' : ''}`;
   $('ibtns').replaceChildren(
     ...(hit
       ? [make('button', { className: 'main', textContent: `Watch ${label(hit)}`, onclick: () => open(p.uri, hit.i) })]
@@ -306,7 +310,7 @@ function episodes(box, p, pick, get) {
     );
     if (now) b.setAttribute('aria-current', 'true');
     const row = make('div', { className: 'ep' }, b);
-    if (get) {
+    if (get && (!tv || inPlan(f.src))) {
       const on = inPlan(f.src),
         g = make('button', {
           className: 'get',

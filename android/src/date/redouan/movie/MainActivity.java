@@ -303,9 +303,9 @@ public class MainActivity extends Activity {
         }
         // ---- the movie, on a TV. See Player
         @JavascriptInterface
-        public void movieOpen(final int n, final String url, final double at, final int audio, final boolean live) {
+        public void movieOpen(final int n, final String url, final double at, final int audio, final double dur) {
             if (!url.startsWith(HOME)) return;
-            ui.post(() -> player.open(n, url, (long) (at * 1000), audio, live));
+            ui.post(() -> player.open(n, url, (long) (at * 1000), audio, (long) (dur * 1000)));
         }
         @JavascriptInterface
         public void moviePlay(final boolean on) {
@@ -697,7 +697,14 @@ public class MainActivity extends Activity {
                         new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
                                 stopService(new Intent(MainActivity.this, Keeper.class));
-                                finish();
+                                if (!tv) {
+                                    finish();
+                                    return;
+                                }
+                                web.evaluateJavascript("window.tvDone&&tvDone()", null); // clears the movie
+                                web.postDelayed(new Runnable() {
+                                    public void run() { finish(); }
+                                }, 700);
                             }
                         })
                 .show();

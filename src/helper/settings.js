@@ -1,18 +1,20 @@
 // ---------- settings, kept on this device
 const DEFAULTS = {
-  cache: TV ? 2000 : 0, // a TV has little room
+  cache: 0,
   stay: 7,
   buffer: 45,
   cushion: 6,
-  conns: TV ? 35 : 55,
+  conns: 55,
   down: 0,
   up: 250,
   save: 1,
   size: PHONE ? 720 : 1080,
   speed: PHONE ? 'ultrafast' : 'veryfast',
   always: 0,
-  saver: PHONE && !TV ? 1 : 0,
+  saver: PHONE ? 1 : 0,
 };
+// A TV is slow and has little room, so there's nothing to choose: movies are only there while you watch them.
+const ONTV = { cache: 1000, stay: 0, buffer: 30, conns: 20, save: 0, saver: 0 };
 const ALLOWED = {
   save: [0, 1],
   cache: [0, 500, 1000, 2000, 4000, 8000],
@@ -29,6 +31,7 @@ const ALLOWED = {
 };
 const CONF = process.env.MOVIEDATE_CONF || path.join(os.homedir(), '.movie-date.json');
 const clean = x => {
+  if (TV) return { ...DEFAULTS, ...ONTV };
   const o = { ...DEFAULTS };
   for (const k in ALLOWED) if (x && ALLOWED[k].includes(x[k])) o[k] = x[k];
   return o;
@@ -107,7 +110,7 @@ function wipe(open = [], everything) {
   } catch {}
 }
 // When space runs low, unfinished movies go first, the oldest before the others.
-const LOW = +process.env.MOVIEDATE_LOW || 2e9;
+const LOW = +process.env.MOVIEDATE_LOW || (TV ? 3e8 : 2e9);
 function makeRoom(need) {
   for (const { hash } of [...mem.recent].sort((a, b) => a.at - b.at)) {
     if (free(DIR) >= need) return;
@@ -133,10 +136,21 @@ if (DIR !== HOME)
       }
     }
   }
+// On a TV: at most 1 GB, and never more than 40% of what there's room for.
+function fitRoom() {
+  const mb = Math.round(Math.max(300, Math.min(ONTV.cache, ((free(DIR) + used()) / MB) * 0.4)) / 50) * 50;
+  if (mb === set.cache) return;
+  set.cache = mb;
+  loadAgain();
+}
 setTimeout(() => {
   checkSaved();
   wipe(tors.keys());
   makeRoom(LOW);
+  if (TV) {
+    fitRoom();
+    setInterval(fitRoom, 60e3);
+  }
 });
 const client = new WebTorrent({ maxConns: set.conns });
 client.on('error', e => console.log('Torrent problem:', e.message));

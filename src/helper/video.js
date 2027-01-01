@@ -130,6 +130,7 @@ function mse(req, res, i, q) {
       '-map',
       `0:a:${a}?`,
       ...vid,
+      ...(TV && ss < 1 ? ['-bsf:a', 'noise=drop=lt(pts\\,0)'] : []), // Android's reader can't take sound from before the start
       '-c:a',
       'aac',
       '-ac',

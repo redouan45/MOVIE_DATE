@@ -151,18 +151,41 @@ const loaded = page => page.inside(() => ready && v.readyState >= 3);
   await back();
   ok('Back returns to the same poster', (await settled()) === card, await now());
 
+  // Versions: what the TV's chip can't play goes last
+  const order = await tv.inside(() => {
+    const x = (name, seeds) => version({ infoHash: 'a'.repeat(40), name, title: `${name}\n👤 ${seeds}` });
+    return [
+      x('Film 2160p HEVC', 900),
+      x('Film 1080p x264 10bit', 800),
+      x('Film 1080p x265 10bit', 700),
+      x('Film 1080p AV1', 600),
+      x('Film 1080p x264', 50),
+      x('Film 720p', 40),
+    ]
+      .map(v => (v.heavy ? 'heavy' : 'fine'))
+      .join();
+  });
+  ok('versions too heavy for this TV are known', order === 'heavy,heavy,heavy,heavy,fine,fine', order);
+
   // Settings, with a list to choose from
   await tv.inside(() => $('setb').click());
   await nap(500);
   await walk('settings');
-  await tv.inside(() => tvPick($('set-buffer')));
+  const set = await e1.get('settings');
+  ok('it chooses the playback settings itself', set.conns === 20 && set.save === 0 && set.stay === 0);
+  ok('a movie gets at most 1 GB', set.cache <= 1000 && set.cache >= 300, `${set.cache} MB`);
+  await e1.post('settings', { cache: 8000, conns: 200 });
+  ok('also when something else was saved before', (await e1.get('settings')).conns === 20);
+  const offered = await tv.inside(() =>
+    [...document.querySelectorAll('#setl select, #setl input')].map(x => x.id).join(),
+  );
+  ok('only the settings that matter', /^set-name,set-seat(,[^,]*)?$/.test(offered), offered);
+  await tv.inside(() => tvPick($('set-seat')));
   await press('Enter');
   await walk('a choice');
   await press('ArrowDown', 'Enter');
-  ok('a choice is saved', await until(async () => (await e1.get('settings')).buffer === 60, 3));
-  ok('and stays selected', (await settled()) === 'set-buffer', await now());
-  const set = await e1.get('settings');
-  ok('a TV starts with its own settings', set.cache === 2000 && set.conns === 35 && set.saver === 0);
+  ok('a choice is saved', await until(() => tv.inside(() => mem.us.seat === 1), 3));
+  ok('and stays selected', (await settled()) === 'set-seat', await now());
   ok('nothing that needs a file picker', !/Change folder/.test(await text(tv, 'setl')));
   await back();
   ok('Back closes it', !(await tv.inside(() => $('set').open)) && (await settled()) !== '');
@@ -180,6 +203,7 @@ const loaded = page => page.inside(() => ready && v.readyState >= 3);
   await tv.inside(() => tvPick($('magnet')));
   await type(seed.uri);
   await until(() => tv.inside(() => view === 'info' && !!document.querySelector('#ibtns .main')), 30);
+  ok('no download for later on a TV', !/Download/.test(await text(tv, 'ibtns')), await text(tv, 'ibtns'));
   await settled();
   const main = () => tv.inside(() => document.activeElement.closest('#ibtns .main') !== null);
   ok('the movie’s main button is ready to press', await main(), await now());

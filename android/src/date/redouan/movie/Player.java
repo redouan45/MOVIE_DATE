@@ -59,7 +59,7 @@ final class Player implements androidx.media3.common.Player.Listener {
         void hear(JSONObject x);
     }
     /** Loaded ahead in memory. The engine has more of the movie ready in its storage. */
-    static final int AHEAD_MS = 30000, MOST_BYTES = 32 << 20;
+    static final int AHEAD_MS = 30000, BACK_MS = 12000, MOST_BYTES = 32 << 20;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Activity app;
     final FrameLayout root;
@@ -72,6 +72,7 @@ final class Player implements androidx.media3.common.Player.Listener {
     String fit = "fit", trouble = "";
     VideoSize size = VideoSize.UNKNOWN;
     boolean live, told;
+    long length, whole;
     /** For a movie with converted sound: where its pictures start, and where the page wants to be. */
     volatile long base;
     long want = -1;
@@ -82,17 +83,21 @@ final class Player implements androidx.media3.common.Player.Listener {
         this.page = page;
     }
 
-    // live: the engine is converting the sound as it goes, so there's nothing to skip to outside what's loaded
-    void open(int n, String url, long at, int audio, boolean live) {
+    // dur: 0, or how long the movie is when the engine is converting its sound as it goes. There's nothing to skip to
+    // outside what's loaded then, so the last seconds are kept too.
+    void open(int n, String url, long at, int audio, long dur) {
         close();
         asked = n;
         this.audio = audio;
-        this.live = live;
+        live = dur > 0;
+        whole = dur;
+        // A little short, as it's only over after this.
+        length = Math.max(1, dur - Math.max(0, at - 1000) - 3000);
         told = false;
         trouble = "";
         size = VideoSize.UNKNOWN;
         base = live ? -1 : 0;
-        want = at;
+        want = live ? at : -1;
         cues = new Cues();
         if (screen == null) {
             screen = new SurfaceView(app);
@@ -113,6 +118,7 @@ final class Player implements androidx.media3.common.Player.Listener {
                                               .setBufferDurationsMs(AHEAD_MS, AHEAD_MS, 1000, 2000)
                                               .setTargetBufferBytes(MOST_BYTES)
                                               .setPrioritizeTimeOverSizeThresholds(false)
+                                              .setBackBuffer(live ? BACK_MS : 0, true)
                                               .build())
                       .setAudioAttributes(new AudioAttributes.Builder()
                                                   .setUsage(C.USAGE_MEDIA)
@@ -138,7 +144,10 @@ final class Player implements androidx.media3.common.Player.Listener {
     }
     void close() {
         ui.removeCallbacks(often);
-        if (exo != null) exo.release();
+        if (exo != null) {
+            exo.removeListener(this); // its last words aren't about the next movie
+            exo.release();
+        }
         exo = null;
         if (screen != null) screen.setVisibility(View.GONE);
     }
@@ -191,7 +200,8 @@ final class Player implements androidx.media3.common.Player.Listener {
             int s = exo.getPlaybackState();
             boolean ready = s == androidx.media3.common.Player.STATE_READY && want < 0;
             DecoderCounters d = exo.getVideoDecoderCounters();
-            long from = live ? Math.max(0, base) / 1000 : 0, all = exo.getDuration();
+            long start = live ? Math.max(0, base) / 1000 : 0, all = exo.getDuration(),
+                 from = live ? start + Math.max(0, exo.getCurrentPosition() - BACK_MS + 1000) : 0;
             if (d != null) d.ensureUpdated();
             page.hear(new JSONObject()
                               .put("n", asked)
@@ -202,10 +212,12 @@ final class Player implements androidx.media3.common.Player.Listener {
                                                                                                : "loading")
                               .put("on", exo.isPlaying() && want < 0)
                               .put("want", exo.getPlayWhenReady())
-                              .put("at", want >= 0 ? want : from + exo.getCurrentPosition())
+                              .put("at", want >= 0 ? want : start + exo.getCurrentPosition())
                               .put("now", System.currentTimeMillis())
                               .put("from", from)
-                              .put("to", from + exo.getBufferedPosition())
+                              .put("to",
+                                      live && exo.getBufferedPosition() >= length ? whole
+                                                                                  : start + exo.getBufferedPosition())
                               .put("dur", live || all == C.TIME_UNSET ? 0 : all)
                               .put("w", size.width)
                               .put("h", size.height)
@@ -416,7 +428,7 @@ final class Player implements androidx.media3.common.Player.Listener {
                         }
                         @Override
                         public long getDurationUs() {
-                            return C.TIME_UNSET;
+                            return length * 1000; // without it, every skip would start from the beginning
                         }
                         @Override
                         public SeekPoints getSeekPoints(long t) {

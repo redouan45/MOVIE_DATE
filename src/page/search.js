@@ -144,12 +144,14 @@ function version(x) {
     .filter(t => /^tracker:(udp|https?):\/\//.test(t))
     .slice(0, 8)
     .map(t => '&tr=' + encodeURIComponent(t.slice(8)));
+  const quality = q ? +q[1] : /\b(4k|uhd)\b/i.test(words) ? 2160 : 0;
   return {
+    heavy: tooHeavy(`${words} ${file}`, quality || 1),
     hash: x.infoHash.toLowerCase(),
     uri: `magnet:?xt=urn:btih:${x.infoHash.toLowerCase()}&dn=${encodeURIComponent((file || first).slice(0, 150))}${trackers.join('')}`,
     i: Number.isInteger(x.fileIdx) ? x.fileIdx : null,
     name: first || file || 'No name',
-    quality: q ? +q[1] : /\b(4k|uhd)\b/i.test(words) ? 2160 : 0,
+    quality,
     size:
       num(x.behaviorHints && x.behaviorHints.videoSize) ||
       (size ? parseFloat(size[1].replace(',', '.')) * SIZES[size[2].toUpperCase()] : 0),
@@ -164,6 +166,23 @@ const QUALITY = [
   [480, 'Smaller', q => q > 0 && q < 720],
   [0, 'Other', q => !q],
 ];
+// On a TV: what its video chip can't play goes last. Names don't always tell, and then it isn't marked.
+const chipsOf = chip ? JSON.parse(phone.chips()) : {},
+  strong = Math.max(0, ...Object.values(chipsOf).filter(n => n > 1));
+function tooHeavy(words, lines) {
+  if (!strong) return false;
+  const kind = /\b(x265|h\.?265|hevc)\b/i.test(words)
+      ? 'hevc'
+      : /\bav1\b/i.test(words)
+        ? 'av1'
+        : /\bvp9\b/i.test(words)
+          ? 'vp9'
+          : /\b(x264|h\.?264|avc)\b/i.test(words)
+            ? 'h264'
+            : '',
+    ten = /\b(10.?bits?|hi10p?|hdr(10)?\+?|dolby.?vision)\b/i.test(words);
+  return lines > (kind ? chipsOf[kind] : strong) || (ten && (kind === 'h264' || (kind === 'hevc' && !chipsOf.ten)));
+}
 const rank = x => (x.seeds === null ? 0.5 : x.seeds); // unknown comes after everything shared, and before what nobody shares
 const asked2 = new Map(); // answers, kept for ten minutes
 async function versionsOf(t, want) {
@@ -185,7 +204,7 @@ async function versionsOf(t, want) {
     .filter(x => /^[a-f0-9]{40}$/i.test(x.infoHash))
     .map(version)
     .filter(x => !seen.has(x.hash + x.i) && seen.add(x.hash + x.i))
-    .sort((a, b) => rank(b) - rank(a));
+    .sort((a, b) => a.heavy - b.heavy || rank(b) - rank(a));
   const x = { on: Date.now(), items, bad, links: all.filter(x => !x.infoHash && x.url).length };
   if (!bad.length) asked2.set(key, x);
   return x;
@@ -217,12 +236,13 @@ function drawVersions(t, want, data, state) {
   $('ieps').replaceChildren(
     ...items
       .filter(x => test(x.quality))
-      .slice(0, 80)
+      .slice(0, tv ? 30 : 80) // drawing them all takes a TV too long
       .map(x => {
         const facts = [
           x.size ? gb(x.size) : '',
           x.seeds === null ? '' : x.seeds ? `${x.seeds} sharing` : 'Nobody sharing',
         ];
+        if (x.heavy) facts.push('Too heavy for this TV');
         if (last && x.quality === last) facts.push('Like last time');
         const go = () => {
           if (want && x.quality) store.set('moviedate:quality:' + t.id, x.quality);

@@ -171,7 +171,12 @@ function drawSettings() {
     make('p', {
       textContent: `Movies in use: ${cfg.used ? gb(cfg.used) : 'none'}.${cfg.free ? ` Free space: ${gb(cfg.free)}.` : ''}`,
     }),
-    make('button', { type: 'button', id: 'wipe', textContent: 'Clear cache', onclick: () => post('clear') }),
+    make('button', {
+      type: 'button',
+      id: 'wipe',
+      textContent: tv ? 'Clear storage' : 'Clear cache',
+      onclick: () => post('clear'),
+    }),
   );
   rows.splice(
     FIELDS.filter(f => f[0] !== 'save' || cfg.library).findIndex(f => f[0] === 'Playback'),
@@ -244,13 +249,15 @@ function drawSettings() {
       make('small', { textContent: 'Where you sit in the picture on the home screen.' }),
       seat,
     ),
-    make(
-      'label',
-      {},
-      make('span', { textContent: `When ${them.name} adds a movie` }),
-      make('small', { textContent: '“Ask me first” is safer on mobile data.' }),
-      auto,
-    ),
+    tv
+      ? ''
+      : make(
+          'label',
+          {},
+          make('span', { textContent: `When ${them.name} adds a movie` }),
+          make('small', { textContent: '“Ask me first” is safer on mobile data.' }),
+          auto,
+        ),
     make(
       'div',
       { className: 'us' },
@@ -291,9 +298,16 @@ function drawSettings() {
     ...(room ? us : []),
     ...addonRows(),
     addonBox(drawSettings),
-    make('h3', { textContent: 'Playback on this device' }),
-    pre,
-    ...rows,
+    // A TV chooses everything about playing by itself.
+    ...(tv
+      ? [
+          make('h3', { textContent: 'Storage' }),
+          make('p', {
+            textContent: `A movie uses up to ${gb(cfg.cache * 1e6)} while you watch it, and is deleted when you close it.`,
+          }),
+          disk,
+        ]
+      : [make('h3', { textContent: 'Playback on this device' }), pre, ...rows]),
     ...about,
   );
   $('setl').scrollTop = top;

@@ -1,5 +1,5 @@
 // What stays on the device: unfinished movies, the data saver, and the phone's movies folder.
-// npm run build, then: node test/keep.js (or one part: unfinished, saver or folder)
+// npm run build, then: node test/keep.js (or one part: unfinished, saver, television or folder)
 const fs = require('fs'),
   path = require('path');
 const WebTorrent = require('webtorrent');
@@ -38,6 +38,51 @@ const recent = (seed, more) => ({
   ...more,
 });
 const remember = (engine, ...list) => engine.post('memory', { recent: list });
+
+// A TV: little room, and a slow processor.
+async function television(film) {
+  const env = { MOVIEDATE_PHONE: '1', MOVIEDATE_TV: '1' },
+    size = film.torrent.length,
+    pieces = e => path.join(e.dir, 'movies', film.hash);
+  let a = await start(8835, env);
+  const stop = await watch(a, film);
+  // As if it's a movie of 20 minutes, so what it needs each second is known.
+  const dur = 1200,
+    stat = () => a.get(`stat?at=0&ahead=25&dur=${dur}`);
+  await until(async () => (await stat()).got * dur > 120, 60);
+  await nap(1500);
+  const one = (await stat()).data;
+  await nap(4000);
+  const pace = ((await stat()).data - one) / 4,
+    most = Math.max(3e5, (size / dur) * 2);
+  ok('with enough ready, a TV downloads calmly', pace < most * 1.4, `${mb(pace)} each second, ${mb(most)} at most`);
+  const { limit } = await stat();
+  ok('a movie gets 1 GB at most', limit >= 300e6 && limit <= 1000e6, mb(limit));
+  stop();
+  await remember(a, recent(film));
+  await a.post('done');
+  ok('closing the movie deletes it', await until(() => !fs.existsSync(pieces(a)), 5));
+  ok('but not where you stopped', (await a.get('memory')).recent[0].pos === 20);
+
+  await watch(a, film);
+  await until(async () => (await stat()).got > 0.02, 30);
+  await a.stop('SIGKILL');
+  ok('after a crash it’s still there', fs.existsSync(pieces(a)));
+  a = await start(8835, env, a.dir);
+  ok('until the app opens again', await until(() => !fs.existsSync(pieces(a)), 5));
+  await a.stop();
+
+  // Downloaded for later with a version from before
+  fs.mkdirSync(pieces(a), { recursive: true });
+  fs.writeFileSync(path.join(pieces(a), '0'), 'x');
+  const was = { dl: { [film.hash]: { uri: film.uri, files: [0] } } };
+  fs.writeFileSync(a.dir + '/settings-memory.json', JSON.stringify(was));
+  a = await start(8835, env, a.dir);
+  await a.post('done');
+  await nap(500);
+  ok('an old download for later stays', fs.existsSync(pieces(a)));
+  await a.stop();
+}
 
 async function unfinished(film, other) {
   const pieces = engine => path.join(engine.dir, 'movies', film.hash);
@@ -229,6 +274,7 @@ const long = port => share(makeFilm(path.join(temp(), 'Long Film 2026.mkv'), { s
 const PARTS = {
   unfinished: async () => unfinished(await film(9311), await short(9312)),
   saver: async () => saver(await long(9313), await short(9314)),
+  television: async () => television(await long(9317)),
   folder: async () => folder(await film(9315), await short(9316)),
 };
 (async () => {

@@ -102,6 +102,10 @@ const server = http.createServer(async (req, res) => {
       return end(res, 200, { peers: t ? t.numPeers : 0, down: t ? t.downloadSpeed : 0 });
     }
     if (a === 'ready') return end(res, 200, { list: ready(), trouble, saved: shelf(), copying: jobs.length > 0 });
+    if (a === 'done' && TV && fromPage) {
+      done();
+      return end(res, 200);
+    }
     if (a === 'library' && LIB && fromPage) {
       reveal(null);
       return end(res, 200);

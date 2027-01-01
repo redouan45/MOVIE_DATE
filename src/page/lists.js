@@ -84,7 +84,7 @@ function planGot(list) {
       if (local.has(y.k) && pack?.vids.find(f => f.i === chosen)?.src !== y.k) dl(y, false, true);
     } else if (!mine || mine.gone) {
       fresh = y;
-      if (mem.us?.auto) dl(y, true);
+      if (mem.us?.auto && !tv) dl(y, true);
     }
   }
   keep('plan');

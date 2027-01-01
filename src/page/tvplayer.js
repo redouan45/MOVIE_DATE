@@ -42,7 +42,7 @@ class TvMovie extends EventTarget {
     const from = Math.max(0, at - 1).toFixed(3);
     const url = this.live ? `mse/${this.what}?ss=${from}&a=${this.sound}&x=0${this.words()}` : `raw/${this.what}`;
     this.speed = 1;
-    phone.movieOpen(++this.n, new URL(url, location.href).href, at, this.sound, this.live);
+    phone.movieOpen(++this.n, new URL(url, location.href).href, at, this.sound, this.live ? this.dur : 0);
     phone.movieFit(stage.dataset.crop || 'fit');
     if (!this.stopped) phone.moviePlay(true);
   }
@@ -130,12 +130,13 @@ class TvMovie extends EventTarget {
   }
   set currentTime(t) {
     if (!this.on) return void (this.page.currentTime = t);
-    const { from, to } = this.now;
+    const { from, to } = this.now,
+      near = this.currentTime + 15; // soon loaded
     this.skipping = true;
-    if (this.live && (t < from || t > to + 15)) this.start(t);
+    if (this.live && (t < from || (t > to - 1 && t > near))) this.start(t);
     else {
       Object.assign(this.now, { at: t, on: false, is: 'loading' });
-      if (t > to || t < from) Object.assign(this.now, { from: t, to: t });
+      if (!this.live && (t > to || t < from)) Object.assign(this.now, { from: t, to: t });
       phone.movieSeek(++this.n, t);
     }
     this.say('seeking');

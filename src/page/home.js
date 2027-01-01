@@ -141,6 +141,19 @@ function closeOpen(k) {
   ready = false;
   sendInfo();
 }
+// On a TV a movie only takes space while it's open, so it's closed for good a while after you left it.
+let leftAt = 0;
+function tvDone() {
+  const f = pack?.vids.find(f => f.i === chosen);
+  if (f) closeOpen(f.src);
+  return tellEngine('done', '', { keepalive: true }).catch(() => {});
+}
+if (tv)
+  setInterval(() => {
+    if (view === 'watch' || !torrent) leftAt = 0;
+    else if (!leftAt) leftAt = Date.now();
+    else if (Date.now() - leftAt > 10 * 60e3) tvDone();
+  }, 5000);
 const hasFile = e => !!e.file || local.has(e.k),
   isShared = e => !!(e.plan || e.watch);
 function remove(list, fileToo, title) {
@@ -233,7 +246,7 @@ function videoRow(box, e, alone) {
       make(
         'div',
         { className: 'act' },
-        ...(missing ? [make('button', { textContent: 'Download', onclick: () => dl(now.plan, true) })] : []),
+        ...(missing && !tv ? [make('button', { textContent: 'Download', onclick: () => dl(now.plan, true) })] : []),
         ...(alone ? [] : [make('button', { className: 'main', textContent: main, onclick: () => start(now) })]),
         ask(id, name),
       ),
