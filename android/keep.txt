@@ -1,5 +1,12 @@
 # The unused parts of the player are left out. What the page and the engine call by name has to stay.
 -dontobfuscate
--dontwarn **
 -keepattributes *Annotation*
 -keep class date.redouan.movie.** { *; }
+# The build stops when a part is missing. Only these may be: notes for programmers, which do nothing in the app, and a
+# class that's in Android from 15 on, which the player only touches there.
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn com.google.j2objc.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn kotlin.**
+-dontwarn org.checkerframework.**
+-dontwarn android.media.LoudnessCodecController*

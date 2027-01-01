@@ -1,6 +1,7 @@
 // The page on a pretend TV, used with only the remote's keys, together with a partner's laptop and your own.
 // npm run build, then: node test/tv.js. SHOTS=folder keeps pictures.
-const path = require('path');
+const fs = require('fs'),
+  path = require('path');
 const { chromium } = require('playwright');
 const { nap, ok, until, temp, makeFilm, share, introduce, wayIn, pretendPlayer, Engine } = require('./kit');
 
@@ -375,9 +376,21 @@ const loaded = page => page.inside(() => ready && v.readyState >= 3);
       return $('set-last').textContent;
     });
     ok('Settings tells how it was played', /^Browser player/.test(last), last);
+    const why = await text(tv, 'set-ended');
+    ok('and why the app closed by itself', /not enough memory/.test(why), why);
   }
   await back();
   ok('Back goes home', (await tv.inside(() => view)) === 'home');
+
+  // Closing the app, which asks the page to close the movie first
+  const pieces = () => fs.readdirSync(e1.dir + '/movies', { recursive: true }).filter(n => /\/\d+$/.test(n)).length,
+    had = pieces(),
+    place = await tv.inside(() => here());
+  await tv.evaluate(() => window.tvClosed());
+  ok('closing the app deletes the movie', had > 0 && (await until(() => !pieces(), 10)), had);
+  ok('and the page lets go of it', await tv.inside(() => !torrent && !pack && !ready));
+  const kept = await tv.inside(() => Math.max(...mem.recent.map(x => x.pos)));
+  ok('but not your place', place > 0 && Math.abs(kept - place) < 5, `${kept} ${place}`);
 
   // A new version
   await tv.inside(() => {

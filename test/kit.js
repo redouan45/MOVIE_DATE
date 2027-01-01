@@ -139,6 +139,7 @@ function pretendPlayer() {
     movieFit: x => (p.fit = x),
     movieShow: x => (p.shown = x),
     movieClose: () => (p.film?.remove(), (p.film = null)),
+    ended: () => '1/1/27 12:45, Android 14: not enough memory',
     chips: () => '{"h264":1080,"hevc":1080,"vp9":1080,"av1":0,"ten":false}',
   };
 }

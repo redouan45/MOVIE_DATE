@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
     WifiManager.WifiLock wifi;
     final Handler ui = new Handler(Looper.getMainLooper());
     File log;
+    Ended ended;
+    long gone = -30000; // when the page last had to be opened again
 
     @Override
     protected void onCreate(Bundle b) {
@@ -52,10 +54,10 @@ public class MainActivity extends Activity {
                 || getPackageManager().hasSystemFeature("android.software.leanback");
         if (tv) registerReceiver(installed, new IntentFilter(INSTALLED));
         log = new File(getFilesDir(), "log.txt");
+        ended = new Ended(this);
         root = new FrameLayout(this);
         root.setBackgroundColor(DARK);
         web = new WebView(this);
-        web.setBackgroundColor(tv ? Color.TRANSPARENT : DARK); // on a TV, the movie is behind the page
         if (tv)
             player = new Player(this, root, new Player.Page() {
                 public void hear(JSONObject x) {
@@ -112,6 +114,7 @@ public class MainActivity extends Activity {
     }
 
     void setupWeb() {
+        web.setBackgroundColor(tv ? Color.TRANSPARENT : DARK); // on a TV, the movie is behind the page
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -134,6 +137,31 @@ public class MainActivity extends Activity {
                     fillMagnet();
                     checkPage();
                 }
+            }
+            // Android takes the page away when memory is short. Without this, the whole app would close.
+            @Override
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                if (v != web) return true;
+                ended.write(d.didCrash() ? "The page stopped" : "Android closed the page: not enough memory");
+                if (player != null) player.close();
+                if (full != null) root.removeView(full);
+                full = null;
+                picking = null;
+                loaded = false;
+                int at = root.indexOfChild(web);
+                root.removeView(web);
+                web.destroy();
+                web = new WebView(MainActivity.this);
+                root.addView(web, at, new FrameLayout.LayoutParams(-1, -1));
+                setupWeb();
+                wait.setVisibility(View.VISIBLE);
+                long now = SystemClock.elapsedRealtime();
+                if (now - gone < 30000)
+                    failed(ended.why); // it would only happen again
+                else
+                    web.loadUrl(HOME);
+                gone = now;
+                return true;
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -330,6 +358,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void movieClose() {
             ui.post(() -> player.close());
+        }
+        /** Why the app closed unexpectedly, the last time it did. */
+        @JavascriptInterface
+        public String ended() {
+            return ended.why;
         }
         @JavascriptInterface
         public String chips() {
@@ -701,7 +734,7 @@ public class MainActivity extends Activity {
                                     finish();
                                     return;
                                 }
-                                web.evaluateJavascript("window.tvDone&&tvDone()", null); // clears the movie
+                                web.evaluateJavascript("window.tvClosed&&tvClosed()", null); // clears the movie
                                 web.postDelayed(new Runnable() {
                                     public void run() { finish(); }
                                 }, 700);
@@ -729,6 +762,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (isFinishing()) ended.normal();
         if (tv) {
             unregisterReceiver(installed);
             player.close();

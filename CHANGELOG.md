@@ -2,6 +2,12 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 3.1.3, a test version for Android TV
+- Fixed: on Android 12 and newer, the app closed as soon as a movie started loading. A part of the new player was missing. The build now stops when one is
+- Fixed: on a TV, the movie wasn't deleted when you closed the app or left the movie for 10 minutes
+- On a TV, Settings tells why the app closed by itself, the last time it did
+- When Android closes the page because memory is short, it opens again instead of closing the whole app
+
 ## 3.1.2, a test version for Android TV
 
 - On a TV, movies play in Android's own video player behind the page, without being repackaged first. If a TV can't play the sound, only the sound is converted. If it can't play the picture either, the player from before takes over

@@ -10,9 +10,9 @@ Use the same name and the same room code on all your devices. The one you open l
 
 | Version | Latest | Notes |
 | --- | --- | --- |
-| Windows | 3.1.2 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
-| Android and Android TV | 3.1.2 | One app for phones and TVs. Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
-| Mac | 3.1.2 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
+| Windows | 3.1.3 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
+| Android and Android TV | 3.1.3 | One app for phones and TVs. Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
+| Mac | 3.1.3 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
 
 Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -57,3 +57,5 @@ The window uses Microsoft's WebView2. Its loader, version 1.0.3296.44, is in `wi
 - `ffmpeg-linux-arm64` and `ffmpeg-linux-arm`: static ffmpeg 6.1.1
 
 The signing key is **not** in this repository. Updates only install over the current app if they're signed with the same key, so keep a private backup. Point `KEYSTORE` at it and set `KEYPASS` to its password when building.
+
+After building, `node test/apk.js` checks that the app has every part its code uses.

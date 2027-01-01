@@ -274,6 +274,7 @@ function drawSettings() {
       }),
     ),
   ];
+  const ended = tv && window.MovieDatePhone?.ended?.(); // apps on a TV just disappear, so say why
   const about = [
     make('h3', { textContent: 'This app' }),
     make(
@@ -290,6 +291,16 @@ function drawSettings() {
             { className: 'us' },
             make('span', { textContent: 'The last movie' }),
             make('small', { id: 'set-last', textContent: chip.last }),
+          ),
+        ]
+      : []),
+    ...(ended
+      ? [
+          make(
+            'div',
+            { className: 'us' },
+            make('span', { textContent: 'The last time it closed by itself' }),
+            make('small', { id: 'set-ended', textContent: ended }),
           ),
         ]
       : []),

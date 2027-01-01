@@ -143,7 +143,7 @@ function closeOpen(k) {
 }
 // On a TV a movie only takes space while it's open, so it's closed for good a while after you left it.
 let leftAt = 0;
-function tvDone() {
+function tvClosed() {
   const f = pack?.vids.find(f => f.i === chosen);
   if (f) closeOpen(f.src);
   return tellEngine('done', '', { keepalive: true }).catch(() => {});
@@ -152,7 +152,7 @@ if (tv)
   setInterval(() => {
     if (view === 'watch' || !torrent) leftAt = 0;
     else if (!leftAt) leftAt = Date.now();
-    else if (Date.now() - leftAt > 10 * 60e3) tvDone();
+    else if (Date.now() - leftAt > 10 * 60e3) tvClosed();
   }, 5000);
 const hasFile = e => !!e.file || local.has(e.k),
   isShared = e => !!(e.plan || e.watch);

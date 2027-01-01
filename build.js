@@ -49,7 +49,14 @@ const PAGE = [
 
 const at = (...p) => path.join(__dirname, ...p),
   read = (...p) => fs.readFileSync(at(...p), 'utf8');
-const join = (folder, names) => names.map(n => read('src', folder, n + '.js')).join('\n');
+// The files become one script, where a second function with the same name would quietly replace the first.
+const join = (folder, names) => {
+  const all = names.map(n => read('src', folder, n + '.js')).join('\n'),
+    called = [...all.matchAll(/^(?:async )?function\*? *(\w+)/gm)].map(x => x[1]),
+    twice = called.filter((n, i) => called.indexOf(n) !== i);
+  if (twice.length) throw Error(`Two functions are called ${twice.join(', ')}`);
+  return all;
+};
 const font = (name, file, weight = '') => {
   const data = fs.readFileSync(at('node_modules', file)).toString('base64');
   return `@font-face{font-family:${name};${weight}src:url(data:font/woff2;base64,${data})}`;
