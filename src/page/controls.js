@@ -31,6 +31,7 @@ const CROPS = [
 function setCrop(mode, silent) {
   const m = CROPS.find(c => c[0] === mode) || CROPS[0];
   stage.dataset.crop = m[0];
+  if (chip?.on) phone.movieFit(m[0]);
   remind('crop', m[0]);
   $('crop').setAttribute('aria-label', 'Screen fit: ' + m[1]);
   $('crop').title = 'Screen fit: ' + m[1];

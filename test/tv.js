@@ -2,7 +2,7 @@
 // npm run build, then: node test/tv.js. SHOTS=folder keeps pictures.
 const path = require('path');
 const { chromium } = require('playwright');
-const { nap, ok, until, temp, makeFilm, share, introduce, wayIn, Engine } = require('./kit');
+const { nap, ok, until, temp, makeFilm, share, introduce, wayIn, pretendPlayer, Engine } = require('./kit');
 
 const FLAGS = [
   '--autoplay-policy=no-user-gesture-required',
@@ -29,12 +29,14 @@ const loaded = page => page.inside(() => ready && v.readyState >= 3);
   const visit = async (engine, isTv) => {
     const page = await (await browser.newContext({ viewport: isTv ? { width: 960, height: 540 } : null })).newPage();
     page.on('pageerror', e => errors.push(e.stack));
+    if (isTv && !process.env.OLD_PLAYER) await page.addInitScript(`window.movieApp = (${pretendPlayer})()`);
     await page.addInitScript(
       ([meet, isTv]) => {
         window.PEER_CONFIG = meet;
         window.test = { keyboard: 0, awake: null, installs: [] };
         if (isTv)
           window.MovieDatePhone = {
+            ...window.movieApp,
             ...{ tv: () => true, ask: () => true, busy() {}, metered: () => false, found() {} },
             keyboard: () => window.test.keyboard++,
             awake: x => (window.test.awake = x),
@@ -185,8 +187,20 @@ const loaded = page => page.inside(() => ready && v.readyState >= 3);
   await press('Enter');
   await her.click('#inv button', { timeout: 30000 });
   ok('both have the movie', await until(async () => (await loaded(tv)) && (await loaded(her)), 60));
-  const whole = await tv.inside(() => [stage.clientWidth, stage.clientHeight, v.clientWidth, v.clientHeight].join());
+  const chipped = !process.env.OLD_PLAYER;
+  const whole = await tv.inside(() => {
+    const f = window.pretend?.film || $('v');
+    return [stage.clientWidth, stage.clientHeight, f.clientWidth, f.clientHeight].join();
+  });
   ok('it fills the whole screen', whole === '960,540,960,540', whole);
+  if (chipped) {
+    const opened = await tv.evaluate(() => window.pretend.opened);
+    ok('Android’s own player has it, untouched', opened.length === 1 && /\/raw\//.test(opened[0].url), opened[0].url);
+    ok(
+      'and shows through the page',
+      await tv.inside(() => getComputedStyle(stage).backgroundColor === 'rgba(0, 0, 0, 0)'),
+    );
+  }
   await nap(1500);
   await shot('ready');
   await press('Enter');
@@ -237,6 +251,46 @@ const loaded = page => page.inside(() => ready && v.readyState >= 3);
   await shot('subtitles');
   await back();
   ok('Back closes subtitles, not the movie', await tv.inside(() => $('ccp').hidden && view === 'watch'));
+  if (chipped) {
+    const words = await tv.inside(async () => {
+      torrent.info.subs = [
+        { n: 0, lang: 'en', codec: 'subrip', text: true },
+        { n: 1, lang: 'fr', codec: 'ass', text: true },
+      ];
+      const t = v.currentTime * 1000;
+      window.pretend.cues.push(
+        [0, 'srt', t, '1\n00:00:00,000 --> 00:01:00,000\nHello <i>there</i>'],
+        [1, 'ass', t, 'Dialogue: 0:00:00:00,0:01:00:00,1,0,Default,,0,0,0,,{\\an8}Bonjour, toi\\NEncore'],
+      );
+      window.pretend.say();
+      const out = [];
+      for (const s of torrent.info.subs) {
+        inner(s);
+        paint();
+        out.push($('sub').textContent);
+      }
+      shift(-70);
+      paint();
+      out.push($('sub').textContent);
+      clearSubs();
+      torrent.s = null;
+      return out;
+    });
+    ok(
+      'subtitles inside the movie, in every language',
+      words.join('|') === 'Hello there|Bonjour, toi\nEncore|',
+      words.join('|'),
+    );
+    const fits = await tv.inside(() => {
+      $('crop').click();
+      const x = window.pretend.fit;
+      setCrop('fit', true);
+      return x;
+    });
+    ok('screen fit is passed on', fits === 'fill', fits);
+    const calls = await tv.evaluate(() => window.pretend.rates.length);
+    ok('the speed is hardly ever adjusted', calls < 12, `${calls} times`);
+  }
   await nap(4500);
   ok(
     'left alone, the controls go away',
@@ -273,6 +327,31 @@ const loaded = page => page.inside(() => ready && v.readyState >= 3);
   await tv.inside(() => tvPick(document.querySelector('#inv button')));
   if (await tv.inside(() => view === 'home')) await press('Enter');
   ok('with the movie', await until(() => loaded(tv), 40));
+  if (chipped) {
+    const again = await tv.evaluate(() => window.pretend.opened.length);
+    await tv.inside(() => {
+      window.pretend.refuse = ['whole'];
+      torrent.how = 'whole';
+      chip.say('trouble');
+    });
+    ok('sound it can’t play is converted', await until(() => loaded(tv), 20));
+    const next = (await tv.evaluate(() => window.pretend.opened)).slice(again);
+    ok('and only the sound', next.length === 1 && /mse\/.*&x=0/.test(next[0].url), next.map(x => x.url).join(' '));
+    await tv.inside(() => {
+      window.pretend.refuse = ['whole', 'sound'];
+      chip.say('trouble');
+    });
+    ok(
+      'otherwise the page plays it',
+      await until(() => tv.inside(() => ready && !chip.on && $('v').readyState >= 3), 30),
+    );
+    await tv.evaluate(() => (window.pretend.refuse = []));
+    const last = await tv.inside(() => {
+      drawSettings();
+      return $('set-last').textContent;
+    });
+    ok('Settings tells how it was played', /^Browser player/.test(last), last);
+  }
   await back();
   ok('Back goes home', (await tv.inside(() => view)) === 'home');
 

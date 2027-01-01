@@ -276,6 +276,16 @@ function drawSettings() {
       make('small', { textContent: 'It looks for new versions once a day.' }),
       make('button', { type: 'button', textContent: 'Check now', onclick: checkUpdate }),
     ),
+    ...(chip?.last
+      ? [
+          make(
+            'div',
+            { className: 'us' },
+            make('span', { textContent: 'The last movie' }),
+            make('small', { id: 'set-last', textContent: chip.last }),
+          ),
+        ]
+      : []),
   ];
   $('setl').replaceChildren(
     ...(room ? us : []),

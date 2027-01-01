@@ -94,6 +94,55 @@ async function wayIn(page, url) {
   page.inside = (f, a) => page.evaluate(([f, a]) => window.look2(f, a), [String(f), a]);
 }
 
+// Stands in for Player.java of the Android app on a TV: the same questions and answers, but played by the browser.
+// window.pretend.refuse: what this TV can't play, 'whole' or 'sound' or both.
+function pretendPlayer() {
+  const p = (window.pretend = { opened: [], refuse: [], rates: [], shown: null, film: null }),
+    say = (more = {}) => {
+      const f = p.film;
+      if (!f) return;
+      const to = f.buffered.length ? f.buffered.end(f.buffered.length - 1) : 0,
+        is = f.ended ? 'over' : f.readyState >= 3 && !f.seeking ? 'ready' : 'loading';
+      window.tvMovieSays({
+        ...{ n: p.n, is, on: is === 'ready' && !f.paused, want: p.want, at: f.currentTime * 1000, now: Date.now() },
+        ...{ from: 0, to: to * 1000, dur: (f.duration || 0) * 1000, w: f.videoWidth, h: f.videoHeight },
+        ...{ shown: 100, missed: 3, chip: 'avc', trouble: '', cues: p.cues.splice(0), ...more },
+      });
+    };
+  p.cues = [];
+  p.say = say;
+  setInterval(say, 500);
+  return {
+    movieOpen(n, url, at, sound, live) {
+      p.film?.remove();
+      Object.assign(p, { n, want: false });
+      p.opened.push({ url, at, sound, live });
+      const f = (p.film = document.createElement('video'));
+      if (p.refuse.includes(live ? 'sound' : 'whole')) return void setTimeout(say, 50, { is: 'trouble' });
+      f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:-1';
+      f.src = url;
+      f.currentTime = at;
+      for (const x of ['playing', 'pause', 'seeked', 'canplay', 'ended', 'waiting']) f.addEventListener(x, () => say());
+      document.body.append(f);
+    },
+    moviePlay(on) {
+      p.want = on;
+      if (on) p.film?.play().catch(() => {});
+      else p.film?.pause();
+    },
+    movieSeek(n, at) {
+      p.n = n;
+      p.film.currentTime = at;
+      say();
+    },
+    movieRate: r => (p.rates.push(r), (p.film.playbackRate = r)),
+    movieFit: x => (p.fit = x),
+    movieShow: x => (p.shown = x),
+    movieClose: () => (p.film?.remove(), (p.film = null)),
+    chips: () => '{"h264":1080,"hevc":1080,"vp9":1080,"av1":0,"ten":false}',
+  };
+}
+
 // One Movie Date engine with its own folder, so several can run side by side.
 class Engine {
   constructor(port, env = {}, dir = temp()) {
@@ -135,4 +184,4 @@ class Engine {
   }
 }
 
-module.exports = { nap, ok, until, temp, makeFilm, share, introduce, wayIn, Engine };
+module.exports = { nap, ok, until, temp, makeFilm, share, introduce, wayIn, pretendPlayer, Engine };

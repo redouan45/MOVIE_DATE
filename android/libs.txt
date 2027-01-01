@@ -1,0 +1,12 @@
+# What the Android app's player on a TV is made of. android/libs.sh downloads these into vendor/player and checks them.
+c484f5d03f56f59700bd42b006f8e50d64bf7919a2ffed78a25bc06c4e9ddf12  https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer/1.8.1/media3-exoplayer-1.8.1.aar
+0e0144f8d0ff5c7f53055b5f37bed4517a87bfdf73601c801d1da1a65829fb6c  https://dl.google.com/dl/android/maven2/androidx/media3/media3-common/1.8.1/media3-common-1.8.1.aar
+3860a15aa5b2a2baf2dcde38c3b638a384a84daf4855ac47867714c9dac0368d  https://dl.google.com/dl/android/maven2/androidx/media3/media3-container/1.8.1/media3-container-1.8.1.aar
+9bb676ab1f259b822b30f00755879c6111d7e88466622f9041d588fc7aeb6915  https://dl.google.com/dl/android/maven2/androidx/media3/media3-datasource/1.8.1/media3-datasource-1.8.1.aar
+ffa96597c2418de39d6b24975c788d3aa4bdab00fb89e6b5b22aef2a49a919e8  https://dl.google.com/dl/android/maven2/androidx/media3/media3-decoder/1.8.1/media3-decoder-1.8.1.aar
+778312cd8a9975debd50c86a20ae4ed7b0770ff43e9b72acfb6664b6ed36d3ae  https://dl.google.com/dl/android/maven2/androidx/media3/media3-extractor/1.8.1/media3-extractor-1.8.1.aar
+13bf4ccce6bc9e8ef8e04a62e90fa6c1589b89bee8633f0db9f61ae2c23f6ef6  https://dl.google.com/dl/android/maven2/androidx/media3/media3-database/1.8.1/media3-database-1.8.1.aar
+2c3e41d1b380f2044d257947a3aa82dabf3ae4b978622745254aa18b6cf89ab0  https://repo1.maven.org/maven2/com/google/guava/guava/33.3.1-android/guava-33.3.1-android.jar
+8a8f81cf9b359e3f6dfa691a1e776985c061ef2f223c9b2c80753e1b458e8064  https://repo1.maven.org/maven2/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar
+204b2fc2b0f4e888dc0ef748b58090def1bf4185068d36abbb94841dbc7107a8  https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.9.35/r8-8.9.35.jar
+16fdb74c55e59ae3ef52def135aec713508467bd56d7dabcd8c9be31fa8b20f3  https://dl.google.com/android/repository/platform-34-ext7_r03.zip

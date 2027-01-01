@@ -149,7 +149,7 @@ setInterval(() => {
     }
   }
   if (S.playing && ready && !v.paused && Date.now() > S.at && v.readyState < 3 && !v.ended) {
-    if (++slow >= 4) {
+    if (++slow >= (chip?.on && v.seeking ? 10 : 4)) {
       slow = 0;
       commit(false, v.currentTime, 'is buffering, hold on', true);
       held = S.rev;

@@ -22,6 +22,7 @@ const HELPER = [
 ];
 const PAGE = [
   'setup',
+  'tvplayer',
   'connection',
   'sync',
   'memory',

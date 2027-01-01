@@ -129,7 +129,8 @@ function drawTracks() {
                 remind('audio', a.lang);
                 savePref('audio', a.n);
                 drawTracks();
-                run(v.currentTime, true);
+                if (chip?.on) chipSound();
+                else run(v.currentTime, true);
               },
             ]),
           ),
@@ -155,7 +156,10 @@ function inner(s) {
   torrent.s = s.n;
   if (s.lang) remind('sub', s.lang);
   savePref('sub', s.n);
-  if (torrent.direct) {
+  if (chip?.on) {
+    if (chip.live) chip.start(chip.currentTime);
+    else cues = insideSubs.get(s.n) || [];
+  } else if (torrent.direct) {
     loading('Turning on subtitles…');
     torrent.direct = false;
     openMse();

@@ -5,8 +5,7 @@ const PREFIX = 'moviedate-v2-';
 
 const $ = id => document.getElementById(id);
 let cfg = { buffer: 45, cushion: 6, always: 0 };
-const v = $('v'),
-  stage = $('stage'),
+const stage = $('stage'),
   phone = window.MovieDatePhone,
   tv = !!phone?.tv?.(); // the same app, on a TV
 // Missing in Safari before 14 and in old Android WebViews.

@@ -43,6 +43,7 @@ function setView(x) {
   view = x;
   $('app').dataset.view = x;
   $('home').hidden = x === 'home';
+  chip?.look();
   $('app').classList.remove('chat');
   $('ccp').hidden = $('epp').hidden = true;
   if (x === 'home') drawHome();
@@ -458,6 +459,7 @@ function stopTorrent() {
   feed?.abort();
   feed = null;
   torrent = null;
+  chip?.close();
   $('net').hidden = true;
 }
 async function openTorrent(f) {
@@ -520,6 +522,7 @@ async function openTorrent(f) {
 }
 // Straight into the browser when it can, otherwise through the converter (which is also what hands us built-in subtitles).
 function load() {
+  if (chip && torrent.info?.video && torrent.how !== 'page') return chipLoad();
   torrent.direct = torrent.easy && !cfg.always && torrent.s === null;
   if (torrent.direct) {
     ready = false;

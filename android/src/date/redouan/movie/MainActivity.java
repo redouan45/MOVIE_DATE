@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     // Android's answer about a new version. No other app can guess this name and pretend to be it.
     static final String INSTALLED = "date.redouan.movie." + java.util.UUID.randomUUID();
     boolean tv;
+    Player player; // only on a TV
     WebView web;
     FrameLayout root;
     TextView wait;
@@ -54,7 +55,13 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(DARK);
         web = new WebView(this);
-        web.setBackgroundColor(DARK);
+        web.setBackgroundColor(tv ? Color.TRANSPARENT : DARK); // on a TV, the movie is behind the page
+        if (tv)
+            player = new Player(this, root, new Player.Page() {
+                public void hear(JSONObject x) {
+                    web.evaluateJavascript("window.tvMovieSays&&tvMovieSays(" + x + ")", null);
+                }
+            });
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         wait = new TextView(this);
         wait.setText("Starting Movie Date…");
@@ -293,6 +300,40 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean tv() {
             return tv;
+        }
+        // ---- the movie, on a TV. See Player
+        @JavascriptInterface
+        public void movieOpen(final int n, final String url, final double at, final int audio, final boolean live) {
+            if (!url.startsWith(HOME)) return;
+            ui.post(() -> player.open(n, url, (long) (at * 1000), audio, live));
+        }
+        @JavascriptInterface
+        public void moviePlay(final boolean on) {
+            ui.post(() -> player.play(on));
+        }
+        @JavascriptInterface
+        public void movieSeek(final int n, final double at) {
+            ui.post(() -> player.seek(n, (long) (at * 1000)));
+        }
+        @JavascriptInterface
+        public void movieRate(final double r) {
+            ui.post(() -> player.rate((float) r));
+        }
+        @JavascriptInterface
+        public void movieFit(final String how) {
+            ui.post(() -> player.fit(how));
+        }
+        @JavascriptInterface
+        public void movieShow(final boolean on) {
+            ui.post(() -> player.show(on));
+        }
+        @JavascriptInterface
+        public void movieClose() {
+            ui.post(() -> player.close());
+        }
+        @JavascriptInterface
+        public String chips() {
+            return Player.chips();
         }
         /** Opens the keyboard for the text field that's selected. */
         @JavascriptInterface
@@ -674,13 +715,17 @@ public class MainActivity extends Activity {
         boolean back = picking != null || choosing;
         if (busy && !back) Keeper.start(this);
         if (!back) web.onPause();
+        if (tv) player.play(false); // the page hears about it once it's back
         if (wifi != null) wifi.release();
     }
     // Node can only start once per process, so leaving the app ends the process.
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (tv) unregisterReceiver(installed);
+        if (tv) {
+            unregisterReceiver(installed);
+            player.close();
+        }
         web.destroy();
         if (isFinishing()) android.os.Process.killProcess(android.os.Process.myPid());
     }

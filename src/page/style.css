@@ -2129,6 +2129,17 @@ aside.drop {
   outline-offset: 3px;
   transform: scale(1.05);
 }
+/* the movie is behind the page, see tvplayer.js */
+.behind,
+.behind body,
+.behind #app,
+.behind #stage {
+  background: none;
+}
+.behind #top,
+.behind #stage video {
+  visibility: hidden;
+}
 .tv #app {
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }

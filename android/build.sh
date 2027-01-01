@@ -6,8 +6,10 @@ JH=$(dirname $(dirname $(readlink -f $(which javac))))
 rm -rf ./out; mkdir -p out/{gen,cls,dex,stub} assets ../out
 cp ../dist/helper.cjs assets/; sed 's/so your computer is converting it live/so this device is converting it live/' ../dist/index.html > assets/index.html
 aapt package -f -m -J out/gen -M AndroidManifest.xml -S res -I $JAR
-javac -nowarn -source 8 -target 8 -bootclasspath $JAR -d out/cls $(find src out/gen -name '*.java') 2>&1 | grep -v -i 'warning\|JAVA_TOOL' || true
-dalvik-exchange --dex --min-sdk-version=24 --output=out/dex/classes.dex out/cls 2>&1 | grep -v JAVA_TOOL || true
+./libs.sh; P=$V/player; LIBS=$(ls $P/media3-*.jar $P/guava-*.jar $P/failureaccess-*.jar)
+javac -nowarn -source 8 -target 8 -cp "$P/android.jar:$(echo $LIBS | tr ' ' :)" -d out/cls $(find src out/gen -name '*.java') 2>&1 | grep -v -i 'warning\|JAVA_\|^Note' || true
+java -cp $P/r8-*.jar com.android.tools.r8.R8 --release --min-api 24 --lib $P/android.jar --pg-conf keep.txt --output out/dex $(find out/cls -name '*.class') $LIBS 2>&1 | grep -v JAVA_ || true
+[ -f out/dex/classes.dex ] && [ ! -f out/dex/classes2.dex ]
 echo 'void open(){}void dup2(){}void chdir(){}void setenv(){}void strlen(){}void memcpy(){}void calloc(){}void pthread_mutex_lock(){}void pthread_mutex_unlock(){}void pthread_key_create(){}void pthread_setspecific(){}void pthread_getspecific(){}void memalign(){}void realloc(){}void memset(){}void abort(){}void syscall(){}' > out/stub/c.c
 for t in "arm64-v8a aarch64-linux-android24 arm64" "armeabi-v7a armv7a-linux-androideabi24 arm"; do set -- $t; D=out/lib/$1; mkdir -p $D
   C="clang --target=$2 -fuse-ld=lld -nostdlib -fPIC -shared -O2 -fno-builtin -fno-stack-protector -Wl,--hash-style=both"

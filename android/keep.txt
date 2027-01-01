@@ -1,0 +1,5 @@
+# The unused parts of the player are left out. What the page and the engine call by name has to stay.
+-dontobfuscate
+-dontwarn **
+-keepattributes *Annotation*
+-keep class date.redouan.movie.** { *; }
