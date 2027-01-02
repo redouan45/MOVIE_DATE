@@ -1,5 +1,5 @@
 name: Build and test
-on: { push: { branches: [installers, main] }, workflow_dispatch: { inputs: { benchmark: { type: boolean, default: false, description: Measure playing a 1080p movie instead of testing } } } }
+on: { push: { branches: [installers, main] }, workflow_dispatch: { inputs: { benchmark: { type: boolean, default: false, description: Measure playing a 1080p movie instead of testing }, computers: { default: windows mac phone, description: Which computers to measure } } } }
 permissions: { contents: read }
 env: { FF: https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1 }
 jobs:
@@ -86,6 +86,7 @@ jobs:
         with: { name: clips, path: clips, compression-level: 0 }
   bench-windows:
     needs: [windows, clips]
+    if: ${{ contains(inputs.computers, 'windows') }}
     runs-on: windows-latest
     timeout-minutes: 50
     defaults: { run: { shell: bash } }
@@ -111,6 +112,7 @@ jobs:
         with: { name: bench-windows, path: '*.json' }
   bench-mac:
     needs: [mac, clips]
+    if: ${{ contains(inputs.computers, 'mac') }}
     strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -139,18 +141,20 @@ jobs:
         with: { name: "bench-${{ matrix.os }}", path: '*.json' }
   bench-phone: # the app's converter for phones, on a real ARM processor
     needs: [clips]
+    if: ${{ contains(inputs.computers, 'phone') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
-        with: { node-version: 18 }
+        with: { node-version: 22 }
       - run: npm ci && npm run build && npm install --no-save playwright && npx playwright install --with-deps chromium
       - uses: actions/download-artifact@v5
         with: { path: dl }
       - run: |
           curl -fsSL $FF/ffmpeg-linux-arm64.gz | gunzip > ffmpeg-phone && chmod +x ffmpeg-phone && lscpu | grep -E "Model name|^CPU\(s\)"
-          FFMPEG=$PWD/ffmpeg-phone SHOW=1 PHONE=1 LABEL="Phone engine on ARM" OUT=phone.json xvfb-run -s "-screen 0 1920x1080x24" node test/bench.js run dl/clips
+          curl -fsSL https://nodejs.org/dist/v18.20.4/node-v18.20.4-linux-arm64.tar.gz | tar xz --strip-components=2 node-v18.20.4-linux-arm64/bin/node && mv node node18 # the phone app's engine is Node 18
+          NODE=$PWD/node18 FFMPEG=$PWD/ffmpeg-phone SHOW=1 PHONE=1 LABEL="Phone engine on ARM" OUT=phone.json xvfb-run -s "-screen 0 1920x1080x24" node test/bench.js run dl/clips
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: bench-phone, path: '*.json' }

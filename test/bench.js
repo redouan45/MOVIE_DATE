@@ -124,11 +124,12 @@ const APP = env.APP || path.join(__dirname, '../dist'),
   FF = env.FFMPEG || inApp('ffmpeg') || 'ffmpeg',
   NODE = env.NODE || inApp('node') || process.execPath,
   PORT = 8798,
-  HERE = `http://localhost:${PORT}/`;
+  HERE = `http://localhost:${PORT}/`,
+  ENGINE = `http://127.0.0.1:${PORT}/`; // Node 18 looks for localhost elsewhere
 const post = (to, x) =>
-  fetch(HERE + to, { method: 'POST', body: JSON.stringify(x), headers: { 'x-movie-date': '1' } }).then(r => r.json());
+  fetch(ENGINE + to, { method: 'POST', body: JSON.stringify(x), headers: { 'x-movie-date': '1' } }).then(r => r.json());
 const alive = () =>
-  fetch(HERE + 'hello').then(
+  fetch(ENGINE + 'hello').then(
     r => r.ok,
     () => false,
   );
@@ -156,7 +157,7 @@ async function open() {
     ]);
     shut = () => app.kill();
   } else {
-    const d = temp(),
+    const d = tidy(),
       own = { PORT, NO_OPEN: '1', NO_UPDATES: '1', MOVIEDATE_TRACKERS: '', MOVIEDATE_FFMPEG: FF },
       places = {
         MOVIEDATE_DIR: d + '/m',
@@ -166,7 +167,7 @@ async function open() {
       };
     const phone = env.PHONE ? { MOVIEDATE_PHONE: '1' } : {};
     const e = spawn(NODE, [path.join(env.HELPER || APP, 'helper.cjs')], {
-      stdio: 'ignore',
+      stdio: ['ignore', 'ignore', 'inherit'],
       env: { ...env, ...own, ...places, ...phone },
     });
     process.on('exit', () => e.kill());
@@ -188,6 +189,11 @@ async function open() {
   await post('memory', { us: { name: 'Ann', room: 'ABCDEFGHJK', partner: 'Ben', seat: 0 } });
   await page.addInitScript("window.PEER_CONFIG={host:'127.0.0.1',port:9,secure:false}");
   await wayIn(page, HERE);
+  // The app's own window refuses other addresses, so these two pages without Movie Date pretend to be one of its own.
+  const bare = x => r => r.fulfill({ contentType: 'text/html', body: `<body style="margin:0;background:#000">${x}` });
+  const film = '<video muted autoplay src="http://127.0.0.1:8790/f.mp4" style="width:100vw;height:100vh"></video>';
+  await page.route(HERE + 'alone', bare(film));
+  await page.route(HERE + 'empty', bare(''));
   await page.goto(HERE);
   return { page, shut };
 }
@@ -232,7 +238,11 @@ async function watch(ask) {
   return {
     pictures: b.all - a.all,
     // pictures that never came count too: the film has 24 a second
-    missed: +(100 * (1 - Math.min(1, (b.all - a.all - (b.dropped - a.dropped)) / (24 * secs)))).toFixed(1),
+    // The browser sometimes calls pictures dropped that did reach the screen, so the better of both counts is used.
+    missed: +(
+      100 *
+      (1 - Math.min(1, Math.max(b.all - a.all - (b.dropped - a.dropped), b.shown - a.shown) / (24 * secs)))
+    ).toFixed(1),
     dropped: b.dropped - a.dropped,
     shown: b.shown - a.shown,
     stops: b.stops - a.stops,
@@ -241,7 +251,7 @@ async function watch(ask) {
     mb: most,
   };
 }
-async function inMovieDate(page, magnet) {
+async function inMovieDate(page, { uri, torrent }) {
   await page.inside(m => {
     setView('home');
     stopTorrent();
@@ -250,7 +260,7 @@ async function inMovieDate(page, magnet) {
     ready = false;
     document.querySelector('#magnet').value = m;
     document.querySelector('#mform button').click();
-  }, magnet);
+  }, uri);
   if (!(await until(() => page.inside(() => view === 'info' && !!document.querySelector('#ibtns .main')), 60)))
     throw Error('The movie’s page didn’t open');
   const since = Date.now(),
@@ -268,7 +278,9 @@ async function inMovieDate(page, magnet) {
   const first = Date.now() - since;
   await nap(4000);
   const how = await page.inside(() => (torrent.direct ? 'as it is' : torrent.converting ? 'converted' : 'repackaged')),
+    before = torrent.uploaded,
     x = await watch(f => page.evaluate(f));
+  x.got = Math.round((torrent.uploaded - before) / 1e6); // megabytes that came in meanwhile
   const s = Date.now();
   await page.inside(() => commit(true, 180));
   await wait(() => v.currentTime > 180.02 && v.currentTime < 200 && !v.seeking);
@@ -278,12 +290,6 @@ async function inMovieDate(page, magnet) {
 async function plain(page, file) {
   const size = fs.statSync(file).size;
   const web = http.createServer((q, r) => {
-    if (q.url === '/') {
-      r.setHeader('content-type', 'text/html');
-      return r.end(
-        '<body style="margin:0;background:#000"><video muted autoplay src="/f.mp4" style="width:100vw;height:100vh">',
-      );
-    }
     const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''),
       from = m ? +m[1] : 0,
       to = m && m[2] ? +m[2] : size - 1;
@@ -299,13 +305,13 @@ async function plain(page, file) {
   });
   await new Promise(r => web.listen(8790, '127.0.0.1', r));
   try {
-    await page.goto('http://127.0.0.1:8790/');
+    await page.goto(HERE + 'alone');
     if (!(await until(() => page.evaluate(() => document.querySelector('video').currentTime > 0.5), 12))) return null;
     if (!(await page.evaluate(() => document.querySelector('video').videoWidth))) return null;
     await nap(4000);
     return await watch(f => page.evaluate(f));
   } finally {
-    await page.goto('about:blank');
+    await page.goto(HERE + 'empty');
     web.closeAllConnections?.();
     web.close();
   }
@@ -332,6 +338,16 @@ function converting(file, picture) {
     mb: Math.round(m[4] / 1e3),
   };
 }
+// These films are large, so they don't stay behind.
+function tidy() {
+  const d = temp();
+  process.on('exit', () => {
+    try {
+      fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 });
+    } catch {}
+  });
+  return d;
+}
 const middle = (list, pick) => {
   const x = list.map(pick).sort((a, b) => a - b);
   return x[Math.floor(x.length / 2)];
@@ -346,7 +362,7 @@ async function run(folder) {
   const names = (env.ONLY ? env.ONLY.split(',') : Object.keys(CLIPS)).filter(n =>
       fs.existsSync(path.join(folder, n + '.mkv')),
     ),
-    d = temp(),
+    d = tidy(),
     out = {
       what: env.LABEL || '',
       computer: `${os.cpus()[0]?.model || os.arch()}, ${os.cpus().length} cores, ${os.platform()} ${os.arch()}`,
@@ -371,6 +387,8 @@ async function run(folder) {
     ]);
     films[n] = { long, mp4, is: describe(FF, long), share: await share(long, 9300 + names.indexOf(n)) };
   }
+  // like a 100 Mbit/s connection: the first time a film plays it's also downloading
+  for (const f of Object.values(films)) f.share.client.throttleUpload(12.5e6);
   startLooking();
   const burn = env.BUSY ? os.cpus().flatMap(() => [0, 1].map(() => spawn(process.execPath, ['-e', 'for(;;);']))) : [];
   process.on('exit', () => burn.forEach(b => b.kill()));
@@ -388,7 +406,7 @@ async function run(folder) {
       for (let i = 0; i < (+env.TIMES || 3); i++) {
         await page.goto(HERE);
         await nap(1500);
-        times.push(await inMovieDate(page, films[n].share.uri));
+        times.push(await inMovieDate(page, films[n].share));
       }
       c.runs = times;
       c.app = {
@@ -397,6 +415,7 @@ async function run(folder) {
         skip: middle(times, x => x.skip),
         missed: middle(times, x => x.missed),
         stops: Math.max(...times.map(x => x.stops)),
+        got: times.map(x => x.got).join(' '),
         cpu: {
           engine: middle(times, x => x.cpu.engine),
           converter: middle(times, x => x.cpu.converter),
@@ -409,28 +428,14 @@ async function run(folder) {
       c.error = e.message.slice(0, 300);
     }
     if (!env.QUICK) {
-      await page.goto('about:blank');
+      await page.goto(HERE + 'empty');
       await nap(1500);
       c.sound = converting(films[n].long, false);
       c.picture = converting(films[n].long, true);
     }
     console.log(n, JSON.stringify({ ...c, runs: undefined }));
+    fs.writeFileSync(env.OUT || 'bench.json', JSON.stringify(out, null, 1));
   }
-  // Downloading another large movie at full speed meanwhile
-  const big = films['h264-dts-30'],
-    small = films['h264-aac'];
-  if (big && small && !env.QUICK)
-    try {
-      await page.goto(HERE);
-      const before = big.share.torrent.uploaded;
-      const slow = setTimeout(() => post('plan', { uri: big.share.uri, i: 0, on: true }).catch(() => {}), 3000);
-      out.downloading = await inMovieDate(page, small.share.uri);
-      clearTimeout(slow);
-      out.downloading.got = Math.round((big.share.torrent.uploaded - before) / 1e6);
-      console.log('downloading', JSON.stringify(out.downloading));
-    } catch (e) {
-      console.log('downloading:', e.message);
-    }
   out.end = { engine: memory('engine'), page: memory('page') };
   if (env.PICTURE) await page.screenshot({ path: env.PICTURE });
   fs.writeFileSync(env.OUT || 'bench.json', JSON.stringify(out, null, 1));
@@ -445,12 +450,19 @@ function table(out) {
         ? [
             ...[n, c.app.how, `${(c.app.first / 1000).toFixed(1)} s`, `${(c.app.skip / 1000).toFixed(1)} s`],
             ...[p(c.app), p(c.plain), c.app.stops, c.app.cpu.engine, c.app.cpu.converter, c.app.cpu.page],
-            ...[c.plain ? c.plain.cpu.page : '', c.app.mb, c.sound?.speed, c.picture?.speed, `${c.app.spread}%`],
+            ...[
+              c.plain ? c.plain.cpu.page : '',
+              c.app.mb,
+              c.sound?.speed,
+              c.picture?.speed,
+              `${c.app.spread}%`,
+              c.app.got,
+            ],
           ]
         : [n, c.error],
     ),
     head =
-      'Clip|How|First picture|Skip|Missed|Missed without the app|Stops|Engine %|Converter %|Page %|Page % without the app|MB|Repackaging ×|Converting ×|Spread';
+      'Clip|How|First picture|Skip|Missed|Missed without the app|Stops|Engine %|Converter %|Page %|Page % without the app|MB|Repackaging ×|Converting ×|Spread|Downloaded meanwhile, MB';
   const text = [
     `### ${out.what}: ${out.computer}`,
     `Engine memory: ${out.start.engine} MB at the start, ${out.end.engine} MB at the end. 100% is one processor core.`,
