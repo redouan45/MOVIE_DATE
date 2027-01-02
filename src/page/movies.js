@@ -557,17 +557,18 @@ v.onloadedmetadata = () => {
   sendInfo();
   apply();
   showMode();
-  if (!v.videoWidth)
-    note(
-      'This browser can’t show the picture in this file. Try Chrome or Edge, or set “Convert the video” to Always in Settings.',
-    );
 };
+// When the browser can't play the file after all: repackaged first, then converted. False when there's nothing left to try.
+function otherWay() {
+  if (!torrent?.info?.video || (!torrent.direct && torrent.converting)) return false;
+  if (!torrent.direct) torrent.must = true;
+  torrent.easy = false;
+  load();
+  return true;
+}
 v.onerror = () => {
   if (!v.getAttribute('src')) return;
-  if (torrent?.direct && torrent.info?.video) {
-    torrent.easy = false;
-    return openMse();
-  }
+  if (otherWay()) return;
   ready = false;
   file = null;
   sendInfo();
@@ -576,6 +577,11 @@ v.onerror = () => {
 v.addEventListener('playing', () => {
   if (!probe)
     probe = setTimeout(() => {
+      // Only now, because Safari knows the picture's size later than the length.
+      if (!v.videoWidth && !v.paused && !document.hidden && !otherWay())
+        note(
+          'This browser can’t show the picture in this file. Try Chrome or Edge, or set “Convert the video” to Always in Settings.',
+        );
       if (v.webkitAudioDecodedByteCount === 0 && !v.paused)
         note('No sound found in this file. If it should have sound, look for another version.');
     }, 4000);

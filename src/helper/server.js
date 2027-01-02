@@ -132,7 +132,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (a === 'stickers') return await stickers(req, res, b, u.searchParams, fromPage);
     if (a === 'raw') return raw(req, res, b);
-    if (a === 'mse') return mse(req, res, b, u.searchParams);
+    if (a === 'used' && flows.has(b)) {
+      flows.get(b)(+u.searchParams.get('n') || 0);
+      return end(res, 200);
+    }
+    if (a === 'mse') return await mse(req, res, b, u.searchParams);
     if (a === 'probe') return FF && (localFile(b) || find(b)) ? end(res, 200, await probe(b)) : end(res, 200, null);
     if (a === 'net' && fromPage) {
       onMobileData(JSON.parse(await readBody(req, 100)).metered === true);

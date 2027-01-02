@@ -29,6 +29,9 @@ const FF = [
   }
 });
 
+// The Mac's video chip converts about three times faster than its processor.
+const CHIP = process.env.MOVIEDATE_CHIP ?? (process.platform === 'darwin' ? 'h264_videotoolbox' : '');
+
 const VIDEO = /\.(mp4|m4v|mkv|webm|mov|avi|ts|m2ts|wmv|mpg|mpeg)$/i,
   SUB = /\.(srt|vtt)$/i;
 const TYPES = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska' };

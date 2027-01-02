@@ -26,12 +26,23 @@ async function until(test, seconds = 30) {
 }
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'movie-date-'));
 
-// rate: megabits per second. Noise keeps the film from shrinking below it.
-function makeFilm(file, { seconds = 60, rate = 2 } = {}) {
+// rate: megabits per second. ten: 10-bit. words: a subtitle file to put inside. Noise keeps the film from shrinking below it.
+function makeFilm(file, { seconds = 60, rate = 2, ten = false, words = '' } = {}) {
   const picture = ['-f', 'lavfi', '-i', `testsrc2=s=640x360:r=24:d=${seconds},noise=alls=60:allf=t`];
   const sound = ['-f', 'lavfi', '-i', `sine=d=${seconds}`];
   const bits = ['-b:v', `${rate}M`, '-minrate', `${rate}M`, '-maxrate', `${rate}M`, '-bufsize', `${rate}M`];
-  const video = ['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '48', ...bits];
+  const video = [
+    '-c:v',
+    'libx264',
+    '-preset',
+    'ultrafast',
+    '-pix_fmt',
+    ten ? 'yuv420p10le' : 'yuv420p',
+    '-g',
+    '48',
+    ...bits,
+  ];
+  if (words) sound.push('-i', words, '-c:s', 'srt');
   execFileSync(FFMPEG, ['-loglevel', 'error', '-y', ...picture, ...sound, ...video, '-c:a', 'aac', file]);
   return file;
 }

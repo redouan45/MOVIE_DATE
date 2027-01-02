@@ -79,6 +79,13 @@ let startT = 0,
   whole = false,
   best = 0,
   bestAt = 0;
+// Our own pauses. The browser tells about them later, sometimes only when the movie should be playing again.
+let ours = false;
+const halt = () => {
+  if (v.paused) return;
+  ours = true;
+  v.pause();
+};
 const LONGEST = 300; // never hold the movie longer than this, in seconds
 function apply() {
   clearTimeout(startT);
@@ -92,10 +99,10 @@ function apply() {
     if (S.playing) {
       const w = S.at - Date.now();
       if (w > 0) {
-        if (!v.paused) v.pause();
+        halt();
         startT = setTimeout(startLocal, w);
       } else startLocal();
-    } else if (!v.paused) v.pause();
+    } else halt();
   }
   if (!S.playing) $('tap').hidden = true;
   showMode();
@@ -177,11 +184,13 @@ setInterval(() => {
 
 // A pause we didn't ask for (headset button, phone switched apps) pauses both.
 v.addEventListener('pause', () => {
+  if (ours) return void (ours = false);
   if (S.playing && ready && v.paused && !v.ended && Date.now() > S.at) {
     track();
     commit(false, v.currentTime, 'paused');
   }
 });
+v.addEventListener('playing', () => (ours = false));
 v.addEventListener('ended', () => {
   track();
   if (S.playing) commit(false, v.duration);

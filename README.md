@@ -10,9 +10,9 @@ Use the same name and the same room code on all your devices. The one you open l
 
 | Version | Latest | Notes |
 | --- | --- | --- |
-| Windows | 3.1.3 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
-| Android and Android TV | 3.1.3 | One app for phones and TVs. Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
-| Mac | 3.1.3 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
+| Windows | 3.2 | Installer. Own window, runs from the tray, keeps finished movies in `cashed_movies` |
+| Android and Android TV | 3.2 | One app for phones and TVs. Keeps finished movies in Movies > `cashed_movies`, or a folder you choose |
+| Mac | 3.2 | Menu bar app for macOS 10.15 and newer. Keeps finished movies in Movies > `cashed_movies` |
 
 Downloads are under **Releases**. What changed is in [CHANGELOG.md](CHANGELOG.md).
 

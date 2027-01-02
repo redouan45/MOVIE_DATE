@@ -2,6 +2,18 @@
 
 Version numbers are shared, but not every version came out for every device. The code of older versions is in the branches `code/two-seats`, `code/1.3`, `code/2.0`, `code/2.1` and `code/2.2`. Versions 1.0 to 1.2 are notes only.
 
+## 3.2 (2 January 2027), Windows, Mac and Android
+
+- 10-bit H.264 movies, common for anime, play as they are in browsers that can, instead of being converted. They start and skip much sooner, and hardly use the processor
+- When the browser can't play a movie after all, it's converted from the same moment, instead of an error
+- Safari: a skip could leave the movie paused for both of you
+- Safari: no more "This browser can’t show the picture" about movies that play fine
+- Safari: the movie isn't read far ahead any more
+- Mac: converting is done by the video chip, when there is one
+- After a skip in a converted movie, the picture comes back sooner
+- Android TV: has a new player, which hasn't been confirmed on a real TV yet. See 3.1.1 to 3.1.3 below
+- Works together with 3.0 on the other side
+
 ## 3.1.3, a test version for Android TV
 - Fixed: on Android 12 and newer, the app closed as soon as a movie started loading. A part of the new player was missing. The build now stops when one is
 - Fixed: on a TV, the movie wasn't deleted when you closed the app or left the movie for 10 minutes

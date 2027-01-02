@@ -75,12 +75,38 @@ function sink(k) {
   }
   return s;
 }
+// Whether the video chip can be used, tried once with a few empty pictures.
+let chipWorks;
+const tryChip = () =>
+  (chipWorks ??= new Promise(ok => {
+    if (!CHIP) return ok(false);
+    const p = spawn(
+      FF,
+      ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=s=1280x720:r=24:d=0.5', '-c:v', CHIP, '-f', 'null', '-'],
+      { windowsHide: true, stdio: 'ignore', timeout: 10e3 },
+    );
+    p.on('error', () => ok(false));
+    p.on('close', code => ok(code === 0));
+  }));
+const withChip = () => ['-c:v', CHIP, '-b:v', set.size > 720 ? '10M' : set.size > 480 ? '5M' : '3M'];
+// Looking only a few pictures ahead brings the first picture after a skip sooner.
+const SOONER = ['-rc-lookahead', '4', '-bf', '0']; // ultrafast doesn't look ahead at all
+const withProcessor = () => [
+  ...['-c:v', 'libx264', '-preset', set.speed, '-crf', '22'],
+  ...(set.speed === 'ultrafast' ? [] : SOONER),
+];
+
+const AHEAD = 24e6; // bytes sent to the page that it hasn't used yet
+const flows = new Map(); // key: takes how many bytes the page has used
 // Repackages the movie for the browser from any point, keeping its original timestamps.
-function mse(req, res, i, q) {
+async function mse(req, res, i, q) {
   if (!FF || !(localFile(i) || find(i))) return end(res, 404);
   const ss = Math.max(0, +q.get('ss') || 0),
     a = Math.floor(+q.get('a') || 0),
-    tag = q.get('tag') === 'hvc1' ? ['-tag:v', 'hvc1'] : [];
+    tag = q.get('tag') === 'hvc1' ? ['-tag:v', 'hvc1'] : [],
+    convert = q.get('x') === '1',
+    chip = convert && (await tryChip());
+  if (res.destroyed) return;
   const key = q.get('k') || '',
     sub =
       /^\d{1,2}$/.test(q.get('s') || '') && /^[A-Z0-9]{20}$/.test(key)
@@ -97,23 +123,17 @@ function mse(req, res, i, q) {
           ]
         : [];
   if (sub.length) sink(key);
-  const vid =
-    q.get('x') === '1'
-      ? [
-          '-c:v',
-          'libx264',
-          '-preset',
-          set.speed,
-          '-crf',
-          '22',
-          '-pix_fmt',
-          'yuv420p',
-          '-vf',
-          `scale=-2:'min(${set.size},trunc(ih/2)*2)'`,
-          '-g',
-          '96',
-        ]
-      : ['-c:v', 'copy', ...tag];
+  const vid = convert
+    ? [
+        ...(chip ? withChip() : withProcessor()),
+        '-pix_fmt',
+        'yuv420p',
+        '-vf',
+        `scale=-2:'min(${set.size},trunc(ih/2)*2)'`,
+        '-g',
+        '96',
+      ]
+    : ['-c:v', 'copy', ...tag];
   const p = spawn(
     FF,
     [
@@ -160,17 +180,31 @@ function mse(req, res, i, q) {
   });
   p.on('error', () => res.destroy());
   // The answer only starts with the first piece of video, so that a converter that makes nothing can still be reported.
-  let gone = false;
-  p.stdout.once('data', d => {
-    res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' });
-    res.write(d);
-    p.stdout.pipe(res);
+  let gone = false,
+    sent = 0,
+    used = 0,
+    full = false;
+  const way = q.get('w') || '',
+    paced = /^[A-Z0-9]{20}$/.test(way);
+  const pace = () => (full || (paced && sent - used > AHEAD) ? p.stdout.pause() : p.stdout.resume());
+  if (paced) flows.set(way, n => ((used = n), pace()));
+  p.stdout.on('data', d => {
+    if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' });
+    full = !res.write(d);
+    sent += d.length;
+    pace();
   });
+  res.on('drain', () => ((full = false), pace()));
   p.on('close', (code, signal) => {
+    flows.delete(way);
     if (gone) return;
     if (code || signal) console.log('Converter:', signal || code, err.trim());
-    if (!res.headersSent)
-      end(res, 500, { error: unreadable('converting: ' + (signal || lastLine(err) || 'code ' + code)).message });
+    if (chip && (code || signal)) {
+      chipWorks = Promise.resolve(false); // the processor does it from here on
+      return res.headersSent ? res.destroy() : mse(req, res, i, q); // the page asks for the rest by itself
+    }
+    if (res.headersSent) return res.end();
+    end(res, 500, { error: unreadable('converting: ' + (signal || lastLine(err) || 'code ' + code)).message });
   });
   res.on('close', () => {
     gone = true;
