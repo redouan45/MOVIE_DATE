@@ -377,8 +377,14 @@ async function inMovieDate(page, { uri, torrent }) {
   x.got = Math.round((torrent.uploaded - before) / 1e6); // megabytes that came in meanwhile
   const s = Date.now();
   await page.inside(() => commit(true, 180));
-  await wait(() => v.currentTime > 180.02 && v.currentTime < 200 && !v.seeking);
-  return { how, first, skip: Date.now() - s, ...x };
+  let skip = 60000;
+  try {
+    await wait(() => v.currentTime > 180.02 && v.currentTime < 200 && !v.seeking);
+    skip = Date.now() - s;
+  } catch (e) {
+    console.log('the skip failed:', e.message); // counts as a minute
+  }
+  return { how, first, skip, ...x };
 }
 // The same film in the same browser, without Movie Date
 async function plain(page, file) {

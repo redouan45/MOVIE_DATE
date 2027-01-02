@@ -138,7 +138,7 @@ jobs:
           sudo safaridriver --enable
           if [ "$MAC" = long ]; then # does the whole movie end up in memory?
             export MINUTES=20 WATCH=60 TIMES=2 QUICK=1 ONLY=h264-aac
-            for B in webkit chrome; do BROWSER=$B bash go.sh new "Mac, $B, 20 minutes" long-$B.json || true; node -e "for(const r of require('./long-$B.json').clips['h264-aac'].runs||[])console.log('|long $B', JSON.stringify(r))"; done; exit 0
+            for B in webkit safari; do BROWSER=$B bash go.sh new "Mac, $B, 20 minutes" long-$B.json || true; node -e "for(const r of require('./long-$B.json').clips['h264-aac'].runs||[])console.log('|long $B', JSON.stringify(r))"; done; exit 0
           fi
           for n in $MAC; do V=new; L=""; B=$n; case $n in *-old) V=old; L=", version 3.0"; B=${n%-old}; export QUICK=1 ONLY=h264-aac,h264-eac3,h264-10bit;; *) unset QUICK ONLY;; esac
           BROWSER=$B bash go.sh $V "Mac, $B$L" mac-$n.json || true; done
