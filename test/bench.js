@@ -323,7 +323,14 @@ async function inMovieDate(page, { uri, torrent }) {
         const ranges = [...Array(v.buffered.length)].map((_, i) => [v.buffered.start(i), v.buffered.end(i)]);
         const q = v.getVideoPlaybackQuality();
         return JSON.stringify({
-          ...{ note: $('note').textContent, load: $('load').textContent, at: v.currentTime, paused: v.paused },
+          ...{
+            view,
+            wide: v.getBoundingClientRect().width,
+            note: $('note').textContent,
+            load: $('load').textContent,
+            at: v.currentTime,
+            paused: v.paused,
+          },
           ...{ state: v.readyState, width: v.videoWidth, error: v.error?.message, ranges, seeking: v.seeking },
           ...{
             converting: torrent?.converting,
@@ -344,6 +351,8 @@ async function inMovieDate(page, { uri, torrent }) {
   });
   await wait(() => v.currentTime > 0.05);
   const first = Date.now() - since;
+  const shown = () => page.inside(() => view === 'watch' && v.getBoundingClientRect().width > 300);
+  if (!(await shown())) throw Error('The movie isn’t on the screen');
   await nap(4000);
   const how = await page.inside(() => (torrent.direct ? 'as it is' : torrent.converting ? 'converted' : 'repackaged')),
     before = torrent.uploaded,
@@ -474,6 +483,9 @@ async function run(folder) {
       const times = [];
       for (let i = 0; i < (+env.TIMES || 3); i++) {
         await page.goto(HERE);
+        // clicking before the page has started would leave the movie playing behind the home screen
+        if (!(await until(() => page.inside(() => !$('app').hidden && view === 'home'), 40)))
+          throw Error('The page didn’t start');
         await nap(1500);
         times.push(await inMovieDate(page, films[n].share));
       }
@@ -505,6 +517,7 @@ async function run(folder) {
     console.log(n, JSON.stringify({ ...c, runs: undefined }));
     fs.writeFileSync(env.OUT || 'bench.json', JSON.stringify(out, null, 1));
   }
+  if (!win) look();
   out.end = { engine: memory('engine'), page: memory('page') };
   if (env.PICTURE) await page.screenshot({ path: env.PICTURE });
   fs.writeFileSync(env.OUT || 'bench.json', JSON.stringify(out, null, 1));
