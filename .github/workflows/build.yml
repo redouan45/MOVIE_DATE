@@ -1,5 +1,5 @@
 name: Build and test
-on: { push: { branches: [installers, main] }, workflow_dispatch: { inputs: { benchmark: { type: boolean, default: false, description: Measure playing a 1080p movie instead of testing }, computers: { default: windows mac phone, description: Which computers to measure } } } }
+on: { push: { branches: [installers, main] }, workflow_dispatch: { inputs: { benchmark: { type: boolean, default: false, description: Measure playing a 1080p movie instead of testing }, computers: { default: windows mac phone, description: Which computers to measure }, mac: { default: safari chrome safari-old, description: 'Browsers on the Mac, -old is version 3.0' } } } }
 permissions: { contents: read }
 env: { FF: https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1 }
 jobs:
@@ -81,7 +81,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: npm ci && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - run: curl -fsSL https://media.xiph.org/mango/tears_of_steel_1080p.webm -o film.webm && node test/bench.js clips film.webm clips
+      - uses: actions/cache@v4
+        id: made
+        with: { path: clips, key: clips-1 }
+      - if: steps.made.outputs.cache-hit != 'true'
+        run: curl -fsSL https://media.xiph.org/mango/tears_of_steel_1080p.webm -o film.webm && node test/bench.js clips film.webm clips
       - uses: actions/upload-artifact@v4
         with: { name: clips, path: clips, compression-level: 0 }
   bench-windows:
@@ -115,7 +119,8 @@ jobs:
     if: ${{ contains(inputs.computers, 'mac') }}
     strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env: { MAC: "${{ inputs.mac }}" }
     steps:
       - uses: actions/checkout@v5
       - run: npm ci && npm install --no-save playwright && npx playwright install webkit
@@ -129,13 +134,9 @@ jobs:
           A="$PWD/$1/Movie Date.app/Contents"; export APP="$A/MacOS" HELPER="$A/Resources/app" LABEL="$2" OUT="$3" SHOW=1
           node test/bench.js run dl/clips
           X
-          BROWSER=webkit bash go.sh new "Mac, Safari engine" mac.json
-      - if: always()
-        run: QUICK=1 ONLY=h264-aac,h264-eac3,h264-10bit BROWSER=webkit bash go.sh old "Mac, Safari engine, version 3.0" mac-30.json
-      - if: always()
-        timeout-minutes: 15
-        continue-on-error: true
-        run: QUICK=1 TIMES=1 BROWSER=chrome bash go.sh new "Mac, Chrome" mac-chrome.json
+          sudo safaridriver --enable
+          for n in $MAC; do V=new; L=""; B=$n; case $n in *-old) V=old; L=", version 3.0"; B=${n%-old}; export QUICK=1 ONLY=h264-aac,h264-eac3,h264-10bit;; *) unset QUICK ONLY;; esac
+          BROWSER=$B bash go.sh $V "Mac, $B$L" mac-$n.json || true; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "bench-${{ matrix.os }}", path: '*.json' }

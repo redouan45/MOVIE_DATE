@@ -2,7 +2,7 @@
 //   node test/bench.js clips <film> <folder>   makes a minute of the film in each encoding
 //   node test/bench.js run <folder>            plays them and writes bench.json
 // Choices: APP=folder with node, helper.cjs and ffmpeg (otherwise dist/), WINDOW="Movie Date.exe" for the app's own window,
-// BROWSER=chrome|msedge|webkit|chromium, ONLY=names, TIMES=3, PHONE=1, BUSY=1 to keep the computer busy as a check.
+// BROWSER=chrome|msedge|webkit|chromium|safari (the real one, on a Mac), ONLY=names, TIMES=3, PHONE=1, BUSY=1 to keep the computer busy as a check.
 const { execFileSync, spawn, spawnSync } = require('child_process');
 const fs = require('fs'),
   http = require('http'),
@@ -128,11 +128,55 @@ const APP = env.APP || path.join(__dirname, '../dist'),
   ENGINE = `http://127.0.0.1:${PORT}/`; // Node 18 looks for localhost elsewhere
 const post = (to, x) =>
   fetch(ENGINE + to, { method: 'POST', body: JSON.stringify(x), headers: { 'x-movie-date': '1' } }).then(r => r.json());
+const remember = () => post('memory', { us: { name: 'Ann', room: 'ABCDEFGHJK', partner: 'Ben', seat: 0 } });
 const alive = () =>
   fetch(ENGINE + 'hello').then(
     r => r.ok,
     () => false,
   );
+// The real Safari, through the remote control that comes with it. Offers the few things used here.
+async function safari() {
+  const d = spawn('safaridriver', ['-p', '8791'], { stdio: 'ignore' });
+  process.on('exit', () => d.kill());
+  const ask = async (to, x, method = 'POST') => {
+    const r = await fetch('http://127.0.0.1:8791' + to, { method, ...(x && { body: JSON.stringify(x) }) });
+    const { value } = await r.json();
+    if (value?.error) throw Error(value.error + ': ' + value.message);
+    return value;
+  };
+  await nap(2000);
+  const s = await ask('/session', { capabilities: { alwaysMatch: { browserName: 'Safari' } } }),
+    at = '/session/' + s.sessionId;
+  console.log('Safari', s.capabilities.browserVersion);
+  await ask(at + '/window/rect', { x: 0, y: 0, width: 1920, height: 1080 });
+  const evaluate = (f, a) =>
+    ask(at + '/execute/sync', {
+      script: typeof f === 'string' ? `return (${f})` : `return (${f})(arguments[0])`,
+      args: [a ?? null],
+    });
+  return {
+    evaluate,
+    inside: (f, a) => evaluate(`look2(${JSON.stringify(String(f))}, ${JSON.stringify(a ?? null)})`),
+    goto: url => ask(at + '/url', { url }),
+    on() {},
+    close: () => ask(at, null, 'DELETE'),
+  };
+}
+// The same way in as in kit.js, but put into a copy of the page
+function opened(from) {
+  const to = tidy();
+  for (const f of fs.readdirSync(from))
+    if (/\.(cjs|html|js|json)$/.test(f)) fs.copyFileSync(path.join(from, f), path.join(to, f));
+  const page = path.join(to, 'index.html'),
+    html = fs
+      .readFileSync(page, 'utf8')
+      .replace('<head>', "<head><script>window.PEER_CONFIG={host:'127.0.0.1',port:9,secure:false}</script>"),
+    end = html.lastIndexOf('}\n</script>');
+  fs.writeFileSync(page, `${html.slice(0, end)};window.look2=(f,a)=>eval('('+f+')')(a);${html.slice(end)}`);
+  return to;
+}
+const film =
+  '<video muted autoplay playsinline src="http://127.0.0.1:8790/f.mp4" style="width:100vw;height:100vh"></video>';
 async function open() {
   const pw = require('playwright');
   let page, shut;
@@ -166,13 +210,23 @@ async function open() {
         MOVIEDATE_LIBRARY: d + '/l',
       };
     const phone = env.PHONE ? { MOVIEDATE_PHONE: '1' } : {};
-    const e = spawn(NODE, [path.join(env.HELPER || APP, 'helper.cjs')], {
-      stdio: ['ignore', 'ignore', 'inherit'],
-      env: { ...env, ...own, ...places, ...phone },
-    });
+    const e = spawn(
+      NODE,
+      [path.join(env.BROWSER === 'safari' ? opened(env.HELPER || APP) : env.HELPER || APP, 'helper.cjs')],
+      {
+        stdio: ['ignore', 'ignore', 'inherit'],
+        env: { ...env, ...own, ...places, ...phone },
+      },
+    );
     process.on('exit', () => e.kill());
     engineId = e.pid;
     if (!(await until(alive, 30))) throw Error('The engine didn’t start');
+    if (env.BROWSER === 'safari') {
+      const page = await safari();
+      await remember();
+      await page.goto(HERE);
+      return { page, shut: page.close };
+    }
     const which = env.BROWSER || 'chromium',
       args = ['--autoplay-policy=no-user-gesture-required', '--disable-features=LocalNetworkAccessChecks'];
     const b =
@@ -186,12 +240,11 @@ async function open() {
     page = await b.newPage({ viewport: { width: 1920, height: 1080 } });
     shut = () => b.close();
   }
-  await post('memory', { us: { name: 'Ann', room: 'ABCDEFGHJK', partner: 'Ben', seat: 0 } });
+  await remember();
   await page.addInitScript("window.PEER_CONFIG={host:'127.0.0.1',port:9,secure:false}");
   await wayIn(page, HERE);
   // The app's own window refuses other addresses, so these two pages without Movie Date pretend to be one of its own.
   const bare = x => r => r.fulfill({ contentType: 'text/html', body: `<body style="margin:0;background:#000">${x}` });
-  const film = '<video muted autoplay src="http://127.0.0.1:8790/f.mp4" style="width:100vw;height:100vh"></video>';
   await page.route(HERE + 'alone', bare(film));
   await page.route(HERE + 'empty', bare(''));
   await page.goto(HERE);
@@ -266,7 +319,22 @@ async function inMovieDate(page, { uri, torrent }) {
   const since = Date.now(),
     wait = async (f, a) => {
       for (const s = Date.now(); Date.now() - s < 60000; await nap(25)) if (await page.inside(f, a)) return true;
-      throw Error('It didn’t play: ' + (await page.inside(() => $('load').textContent + ' ' + $('note').textContent)));
+      const seen = await page.inside(() => {
+        const ranges = [...Array(v.buffered.length)].map((_, i) => [v.buffered.start(i), v.buffered.end(i)]);
+        const q = v.getVideoPlaybackQuality();
+        return JSON.stringify({
+          ...{ note: $('note').textContent, load: $('load').textContent, at: v.currentTime, paused: v.paused },
+          ...{ state: v.readyState, width: v.videoWidth, error: v.error?.message, ranges, seeking: v.seeking },
+          ...{
+            converting: torrent?.converting,
+            ms: ms?.readyState,
+            hidden: document.hidden,
+            pictures: q.totalVideoFrames,
+          },
+          ...{ dur: v.duration, rate: v.playbackRate, S: { playing: S.playing, pos: S.pos } },
+        });
+      });
+      throw Error('It didn’t play: ' + seen);
     };
   await page.inside(() => document.querySelector('#ibtns .main').click());
   await wait(() => ready && v.readyState >= 2);
@@ -290,6 +358,7 @@ async function inMovieDate(page, { uri, torrent }) {
 async function plain(page, file) {
   const size = fs.statSync(file).size;
   const web = http.createServer((q, r) => {
+    if (q.url === '/') return (r.setHeader('content-type', 'text/html'), r.end(film));
     const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''),
       from = m ? +m[1] : 0,
       to = m && m[2] ? +m[2] : size - 1;
@@ -305,13 +374,13 @@ async function plain(page, file) {
   });
   await new Promise(r => web.listen(8790, '127.0.0.1', r));
   try {
-    await page.goto(HERE + 'alone');
+    await page.goto(env.BROWSER === 'safari' ? 'http://127.0.0.1:8790/' : HERE + 'alone');
     if (!(await until(() => page.evaluate(() => document.querySelector('video').currentTime > 0.5), 12))) return null;
     if (!(await page.evaluate(() => document.querySelector('video').videoWidth))) return null;
     await nap(4000);
     return await watch(f => page.evaluate(f));
   } finally {
-    await page.goto(HERE + 'empty');
+    await page.goto(env.BROWSER === 'safari' ? 'about:blank' : HERE + 'empty');
     web.closeAllConnections?.();
     web.close();
   }
@@ -425,10 +494,10 @@ async function run(folder) {
         spread: spread(times, x => add(x.cpu)),
       };
     } catch (e) {
-      c.error = e.message.slice(0, 300);
+      c.error = e.message.slice(0, 900);
     }
     if (!env.QUICK) {
-      await page.goto(HERE + 'empty');
+      await page.goto(env.BROWSER === 'safari' ? 'about:blank' : HERE + 'empty');
       await nap(1500);
       c.sound = converting(films[n].long, false);
       c.picture = converting(films[n].long, true);
