@@ -304,6 +304,24 @@ async function watch(ask) {
     mb: most,
   };
 }
+// Everything that could keep a film from playing
+const standing = page =>
+  page.inside(() => {
+    const ranges = [...Array(v.buffered.length)].map((_, i) => [v.buffered.start(i), v.buffered.end(i)]),
+      look = { view, wide: v.getBoundingClientRect().width, hidden: document.hidden, seen: document.visibilityState },
+      words = { note: $('note').textContent, load: $('load').textContent, status: $('status').textContent },
+      video = { at: v.currentTime, paused: v.paused, muted: v.muted, state: v.readyState, width: v.videoWidth },
+      more = { error: v.error?.message, ranges, seeking: v.seeking, dur: v.duration, rate: v.playbackRate };
+    const app = {
+      tap: !$('tap').hidden,
+      held,
+      S,
+      mine: S.by === me,
+      ms: ms?.readyState,
+      converting: torrent?.converting,
+    };
+    return JSON.stringify({ ...look, ...words, ...video, ...more, ...app, now: Date.now() });
+  });
 async function inMovieDate(page, { uri, torrent }) {
   await page.inside(m => {
     setView('home');
@@ -319,29 +337,7 @@ async function inMovieDate(page, { uri, torrent }) {
   const since = Date.now(),
     wait = async (f, a) => {
       for (const s = Date.now(); Date.now() - s < 60000; await nap(25)) if (await page.inside(f, a)) return true;
-      const seen = await page.inside(() => {
-        const ranges = [...Array(v.buffered.length)].map((_, i) => [v.buffered.start(i), v.buffered.end(i)]);
-        const q = v.getVideoPlaybackQuality();
-        return JSON.stringify({
-          ...{
-            view,
-            wide: v.getBoundingClientRect().width,
-            note: $('note').textContent,
-            load: $('load').textContent,
-            at: v.currentTime,
-            paused: v.paused,
-          },
-          ...{ state: v.readyState, width: v.videoWidth, error: v.error?.message, ranges, seeking: v.seeking },
-          ...{
-            converting: torrent?.converting,
-            ms: ms?.readyState,
-            hidden: document.hidden,
-            pictures: q.totalVideoFrames,
-          },
-          ...{ dur: v.duration, rate: v.playbackRate, S: { playing: S.playing, pos: S.pos } },
-        });
-      });
-      throw Error('It didn’t play: ' + seen);
+      throw Error('It didn’t play: ' + (await standing(page)));
     };
   await page.inside(() => document.querySelector('#ibtns .main').click());
   await wait(() => ready && v.readyState >= 2);
@@ -357,6 +353,7 @@ async function inMovieDate(page, { uri, torrent }) {
   const how = await page.inside(() => (torrent.direct ? 'as it is' : torrent.converting ? 'converted' : 'repackaged')),
     before = torrent.uploaded,
     x = await watch(f => page.evaluate(f));
+  if (x.missed > 50) console.log('standing still:', (x.why = await standing(page)));
   x.got = Math.round((torrent.uploaded - before) / 1e6); // megabytes that came in meanwhile
   const s = Date.now();
   await page.inside(() => commit(true, 180));
@@ -506,7 +503,7 @@ async function run(folder) {
         spread: spread(times, x => add(x.cpu)),
       };
     } catch (e) {
-      c.error = e.message.slice(0, 900);
+      c.error = e.message.slice(0, 1200);
     }
     if (!env.QUICK) {
       await page.goto(env.BROWSER === 'safari' ? 'about:blank' : HERE + 'empty');

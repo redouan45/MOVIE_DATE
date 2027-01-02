@@ -1,5 +1,5 @@
 name: Build and test
-on: { push: { branches: [installers, main] }, workflow_dispatch: { inputs: { benchmark: { type: boolean, default: false, description: Measure playing a 1080p movie instead of testing }, computers: { default: windows mac phone, description: Which computers to measure }, mac: { default: safari chrome safari-old, description: 'Browsers on the Mac, -old is version 3.0' } } } }
+on: { push: { branches: [installers, main] }, workflow_dispatch: { inputs: { benchmark: { type: boolean, default: false, description: Measure playing a 1080p movie instead of testing }, computers: { default: windows mac phone, description: Which computers to measure }, mac: { default: safari chrome safari-old, description: 'Browsers on the Mac, -old is version 3.0' }, only: { default: '', description: 'Only these clips, with commas' } } } }
 permissions: { contents: read }
 env: { FF: https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1 }
 jobs:
@@ -94,6 +94,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 50
     defaults: { run: { shell: bash } }
+    env: { ONLY: "${{ inputs.only }}" }
     steps:
       - uses: actions/checkout@v5
       - run: npm ci && npm install --no-save playwright
