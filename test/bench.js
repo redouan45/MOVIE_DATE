@@ -2,7 +2,7 @@
 //   node test/bench.js clips <film> <folder>   makes a minute of the film in each encoding
 //   node test/bench.js run <folder>            plays them and writes bench.json
 // Choices: APP=folder with node, helper.cjs and ffmpeg (otherwise dist/), WINDOW="Movie Date.exe" for the app's own window,
-// BROWSER=chrome|msedge|webkit|chromium|safari (the real one, on a Mac), ONLY=names, TIMES=3, PHONE=1, BUSY=1 to keep the computer busy as a check.
+// BROWSER=chrome|msedge|webkit|chromium|safari (the real one, on a Mac), ONLY=names, TIMES=3, MINUTES=4 or 20, WATCH=20 (seconds), PHONE=1, BUSY=1 to keep the computer busy as a check.
 const { execFileSync, spawn, spawnSync } = require('child_process');
 const fs = require('fs'),
   http = require('http'),
@@ -48,7 +48,7 @@ function describe(ff, file) {
     dur = /Duration: (\S+),/.exec(x)[1],
     video = /Video: (.*?), (?:[^,]*, )*?(\d+x\d+)/.exec(x),
     sound = /Audio: (\w+)/.exec(x)[1];
-  if (video[2] !== '1920x1080' || !/^00:0[14]:0/.test(dur)) throw Error(`${file} is not what it should be: ${x}`);
+  if (video[2] !== '1920x1080' || !/^00:(0[14]|20):0/.test(dur)) throw Error(`${file} is not what it should be: ${x}`);
   return [dur, video[1], video[2], sound].join(' ');
 }
 
@@ -268,7 +268,7 @@ async function open() {
 }
 
 // ---------- measuring
-const SECONDS = +env.SECONDS || 20;
+const SECONDS = +env.WATCH || 20;
 // Watches the video for a while: pictures, stops, and what every program used meanwhile.
 async function watch(ask) {
   await ask(() => {
@@ -295,16 +295,20 @@ async function watch(ask) {
     a = await look(),
     u = used(),
     t = Date.now(),
+    growth = [],
     most = { engine: 0, converter: 0, page: 0 };
   while (Date.now() - t < SECONDS * 1000) {
     await nap(1000);
     for (const k in most) most[k] = Math.max(most[k], memory(k));
+    if (growth.length < (Date.now() - t) / 5000) growth.push(memory('page'));
   }
   const b = await look(),
     w = used(),
     secs = (Date.now() - t) / 1000;
   const cpu = Object.fromEntries(Object.keys(u).map(k => [k, +(((w[k] - u[k]) / secs) * 100).toFixed(1)]));
   return {
+    growth, // the page's memory every 5 seconds
+    converter: memory('converter') > 0, // still there, so it waits for the movie to be watched
     pictures: b.all - a.all,
     // pictures that never came count too: the film has 24 a second
     // The browser sometimes calls pictures dropped that did reach the screen, so the better of both counts is used.
@@ -464,7 +468,18 @@ async function run(folder) {
     const long = path.join(d, `Bench ${n} 2012.mkv`),
       mp4 = path.join(d, n + '.mp4'),
       from = path.join(folder, n + '.mkv');
-    execFileSync(FF, [...quiet, '-stream_loop', '3', '-i', from, '-map', '0', '-c', 'copy', long]);
+    execFileSync(FF, [
+      ...quiet,
+      '-stream_loop',
+      String((+env.MINUTES || 4) - 1),
+      '-i',
+      from,
+      '-map',
+      '0',
+      '-c',
+      'copy',
+      long,
+    ]);
     const tag = /hevc/.test(n) ? ['-tag:v', 'hvc1'] : [];
     execFileSync(FF, [
       ...quiet,
