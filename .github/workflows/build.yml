@@ -1,5 +1,5 @@
 name: Build and test
-on: { push: { branches: [installers, main] }, workflow_dispatch: }
+on: { push: { branches: [installers, main] }, workflow_dispatch: { inputs: { benchmark: { type: boolean, default: false, description: Measure playing a 1080p movie instead of testing } } } }
 permissions: { contents: read }
 env: { FF: https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1 }
 jobs:
@@ -20,6 +20,7 @@ jobs:
         with: { name: MovieDate-Setup, path: out/MovieDate-Setup.exe }
   windows-test:
     needs: windows
+    if: ${{ !inputs.benchmark }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -48,6 +49,7 @@ jobs:
         with: { name: MovieDate-Mac, path: out/MovieDate-Mac.dmg }
   mac-test:
     needs: mac
+    if: ${{ !inputs.benchmark }}
     strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
@@ -63,6 +65,7 @@ jobs:
         if: always()
   mac-update:
     needs: mac
+    if: ${{ !inputs.benchmark }}
     strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
@@ -71,3 +74,83 @@ jobs:
       - uses: actions/download-artifact@v5
         with: { name: MovieDate-Mac, path: dl }
       - run: test/mac-update.sh
+  # Only when started by hand with the benchmark switched on. See test/bench.js
+  clips:
+    if: ${{ inputs.benchmark }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: curl -fsSL https://media.xiph.org/mango/tears_of_steel_1080p.webm -o film.webm && node test/bench.js clips film.webm clips
+      - uses: actions/upload-artifact@v4
+        with: { name: clips, path: clips, compression-level: 0 }
+  bench-windows:
+    needs: [windows, clips]
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci && npm install --no-save playwright
+      - uses: actions/download-artifact@v5
+        with: { path: dl }
+      - run: |
+          cat > go.sh <<'X'
+          powershell -Command "Start-Process '$1' '/S /D=C:\MD\Movie Date' -Wait"
+          export APP="C:\MD\Movie Date\app" WINDOW="C:\MD\Movie Date\Movie Date.exe" LABEL="$2" OUT="$3"
+          node test/bench.js run dl/clips
+          powershell -Command "Get-Process 'Movie Date' -ErrorAction SilentlyContinue | Stop-Process -Force"; sleep 5
+          X
+          bash go.sh "$(cygpath -w dl/MovieDate-Setup/MovieDate-Setup.exe)" "Windows, its own window" windows.json
+      - if: always()
+        run: |
+          curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/download/v3.0/MovieDate-Setup.exe -o old.exe
+          QUICK=1 ONLY=h264-aac,h264-eac3,h264-10bit bash go.sh "$(cygpath -w old.exe)" "Windows, version 3.0" windows-30.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: bench-windows, path: '*.json' }
+  bench-mac:
+    needs: [mac, clips]
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci && npm install --no-save playwright && npx playwright install webkit
+      - uses: actions/download-artifact@v5
+        with: { path: dl }
+      - run: |
+          [ "$(uname -m)" = arm64 ] && sudo softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1
+          curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/download/v3.0/MovieDate-Mac.dmg -o old.dmg
+          mkdir new old && hdiutil attach -quiet -nobrowse -mountpoint new dl/MovieDate-Mac/MovieDate-Mac.dmg && hdiutil attach -quiet -nobrowse -mountpoint old old.dmg
+          cat > go.sh <<'X'
+          A="$PWD/$1/Movie Date.app/Contents"; export APP="$A/MacOS" HELPER="$A/Resources/app" LABEL="$2" OUT="$3" SHOW=1
+          node test/bench.js run dl/clips
+          X
+          BROWSER=webkit bash go.sh new "Mac, Safari engine" mac.json
+      - if: always()
+        run: QUICK=1 ONLY=h264-aac,h264-eac3,h264-10bit BROWSER=webkit bash go.sh old "Mac, Safari engine, version 3.0" mac-30.json
+      - if: always()
+        timeout-minutes: 15
+        continue-on-error: true
+        run: QUICK=1 TIMES=1 BROWSER=chrome bash go.sh new "Mac, Chrome" mac-chrome.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "bench-${{ matrix.os }}", path: '*.json' }
+  bench-phone: # the app's converter for phones, on a real ARM processor
+    needs: [clips]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 18 }
+      - run: npm ci && npm run build && npm install --no-save playwright && npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v5
+        with: { path: dl }
+      - run: |
+          curl -fsSL $FF/ffmpeg-linux-arm64.gz | gunzip > ffmpeg-phone && chmod +x ffmpeg-phone && lscpu | grep -E "Model name|^CPU\(s\)"
+          FFMPEG=$PWD/ffmpeg-phone SHOW=1 PHONE=1 LABEL="Phone engine on ARM" OUT=phone.json xvfb-run -s "-screen 0 1920x1080x24" node test/bench.js run dl/clips
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: bench-phone, path: '*.json' }
