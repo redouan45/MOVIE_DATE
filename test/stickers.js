@@ -35,7 +35,7 @@ function makeFiles() {
   film('sideways.mov', ['-display_rotation', '90', '-i', at('long.mp4')], '-t', '2', '-c', 'copy');
   const noise = 'nullsrc=s=320x320:r=12:d=3,geq=random(1)*255:random(2)*255:random(3)*255';
   film('noise.mp4', ['-f', 'lavfi', '-i', noise], ...H264, '-crf', '8');
-  fs.writeFileSync(at('broken.mp4'), require('crypto').randomBytes(90000));
+  fs.writeFileSync(at('broken.mp4'), Buffer.alloc(90000, 'not a film '));
   fs.writeFileSync(at('huge.mp4'), '');
   fs.truncateSync(at('huge.mp4'), 61e6);
 }

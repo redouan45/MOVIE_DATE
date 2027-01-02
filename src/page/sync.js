@@ -124,7 +124,19 @@ const ahead = () => {
       return v.buffered.end(i) - v.currentTime;
   return 0;
 };
+// Safari sometimes never finishes a skip, also when that part is loaded. Asking again helps, or else opening the movie again.
+let stuck = 0;
+function unstick() {
+  if (!ready || !v.seeking || chip?.on || !torrent || torrent.direct || !has(v.currentTime)) stuck = 0;
+  else if (++stuck === 10) v.currentTime = v.currentTime + 0.05;
+  else if (stuck > 25) {
+    stuck = 0;
+    console.warn('The skip didn’t finish');
+    reopen();
+  }
+}
 setInterval(() => {
+  unstick();
   // If one side runs out of downloaded video, both wait, then both carry on.
   if (held && (held !== S.rev || !ready)) held = 0;
   if (held) {

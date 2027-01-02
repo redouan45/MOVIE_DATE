@@ -7,6 +7,7 @@ Version numbers are shared, but not every version came out for every device. The
 - 10-bit H.264 movies, common for anime, play as they are in browsers that can, instead of being converted. They start and skip much sooner, and hardly use the processor
 - When the browser can't play a movie after all, it's converted from the same moment, instead of an error
 - Safari: a skip could leave the movie paused for both of you
+- Safari: when a skip never finishes, the movie carries on by itself
 - Safari: no more "This browser can’t show the picture" about movies that play fine
 - Safari: the movie isn't read far ahead any more
 - Mac: converting is done by the video chip, when there is one

@@ -1,5 +1,5 @@
 // How a movie gets to the screen: as it is, repackaged or converted, and what happens when that goes wrong.
-// npm run build, then: node test/player.js (or some parts: ten, pause, picture, pace, chip)
+// npm run build, then: node test/player.js (or some parts: ten, pause, stuck, picture, pace, chip)
 const fs = require('fs'),
   path = require('path');
 const { execFileSync } = require('child_process');
@@ -114,6 +114,37 @@ async function pause(engine, film) {
   await page.inside(() => v.pause());
   ok('and again', await until(async () => !(await state(page)).playing, 3));
   await page.close();
+}
+
+// Safari: a skip that never finishes, although that part is loaded
+async function stuck(engine, film) {
+  for (const [name, cure] of [
+    ['a skip that hangs is asked again', 'again'],
+    ['or else the movie opens again there', 'open'],
+  ]) {
+    const page = await open(engine, film);
+    await plays(page);
+    await page.inside(cure => {
+      let hangs = true,
+        asked = 0;
+      const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+      Object.defineProperty(v, 'seeking', { configurable: true, get: () => hangs });
+      Object.defineProperty(v, 'readyState', { configurable: true, get: () => (hangs ? 1 : 4) });
+      Object.defineProperty(v, 'currentTime', {
+        configurable: true,
+        get: () => real.get.call(v),
+        set(t) {
+          if (++asked > 1 && cure === 'again') hangs = false;
+          real.set.call(v, t);
+        },
+      });
+      v.addEventListener('loadstart', () => (hangs = false));
+      commit(true, 30);
+    }, cure);
+    const good = await until(() => page.inside(() => S.playing && !v.paused && v.currentTime > 31.5), 25);
+    ok(name, good && page.asked.length === (cure === 'open' ? 3 : 2), page.asked.join());
+    await page.close();
+  }
 }
 
 async function picture(engine, film) {
@@ -234,6 +265,7 @@ async function chip(engine, film) {
   const ALL = {
     ten: async () => ten(engine, await film('Ten Film', 9321, { ten: true })),
     pause: async () => pause(engine, await film('Plain Film', 9322, { rate: 8, words })),
+    stuck: async () => stuck(engine, await film('Plain Film', 9322, { rate: 8, words })),
     picture: async () => picture(engine, await film('Plain Film', 9322, { rate: 8, words })),
     pace: async () => pace(engine, await film('Plain Film', 9322, { rate: 8, words })),
     chip: async () => chip(engine, await film('Plain Film', 9322, { rate: 8, words })),

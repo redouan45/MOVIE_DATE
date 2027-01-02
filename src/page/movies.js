@@ -558,12 +558,17 @@ v.onloadedmetadata = () => {
   apply();
   showMode();
 };
+// From the same moment, and playing again if it was only waiting for more.
+function reopen() {
+  if (S.hold) commit(true, v.currentTime);
+  load();
+}
 // When the browser can't play the file after all: repackaged first, then converted. False when there's nothing left to try.
 function otherWay() {
   if (!torrent?.info?.video || (!torrent.direct && torrent.converting)) return false;
   if (!torrent.direct) torrent.must = true;
   torrent.easy = false;
-  load();
+  reopen();
   return true;
 }
 v.onerror = () => {

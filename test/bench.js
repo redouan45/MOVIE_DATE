@@ -384,7 +384,20 @@ async function inMovieDate(page, { uri, torrent }) {
   } catch (e) {
     console.log('the skip failed:', e.message); // counts as a minute
   }
-  return { how, first, skip, ...x };
+  // SKIPS=20: many more, to see whether one never finishes
+  const skips = [];
+  for (let i = 0; i < +env.SKIPS; i++) {
+    const to = 40 + ((i * 397) % 1100),
+      s = Date.now();
+    await page.inside(t => commit(true, t), to);
+    const good = await wait(t => v.currentTime > t + 0.3 && v.currentTime < t + 90 && !v.seeking, to).catch(e =>
+      console.log(e.message),
+    );
+    skips.push(good ? Date.now() - s : 60000);
+    await nap(1500);
+  }
+  if (skips.length) console.log('|skips', env.LABEL, skips.join(' '));
+  return { how, first, skip, skips, ...x };
 }
 // The same film in the same browser, without Movie Date
 async function plain(page, file) {
