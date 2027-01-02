@@ -146,6 +146,10 @@ jobs:
             export MINUTES=20 WATCH=5 TIMES=1 QUICK=1 ONLY=h264-aac LIMIT=900 SKIPS=20
             for B in webkit safari; do for V in old new; do BROWSER=$B bash go.sh $V "$B $V" skips-$B-$V.json || true; done; done; exit 0
           fi
+          if [ "$MAC" = starts ]; then # does it ever freeze soon after the start? Also without waiting for the page
+            export WATCH=12 TIMES=7 QUICK=1 ONLY=h264-aac LIMIT=420 BROWSER=webkit; mkdir free; cp -R "new/Movie Date.app" free/; chmod -R u+w free; sed -i '' 's/AHEAD = 24e6/AHEAD = 1e15/' "free/Movie Date.app/Contents/Resources/app/helper.cjs"
+            for V in old new free new old free; do bash go.sh $V "$V" starts-$V.json || true; pkill -f 'Movie Date.app' || true; done; exit 0
+          fi
           for n in $MAC; do V=new; L=""; B=$n; case $n in *-old) V=old; L=", version 3.0"; B=${n%-old}; export QUICK=1 ONLY=h264-aac,h264-eac3,h264-10bit;; *) unset QUICK ONLY;; esac
           BROWSER=$B bash go.sh $V "Mac, $B$L" mac-$n.json || true; done
       - if: always()
