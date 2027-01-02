@@ -133,20 +133,23 @@ jobs:
           mkdir new old && hdiutil attach -quiet -nobrowse -mountpoint new dl/MovieDate-Mac/MovieDate-Mac.dmg && hdiutil attach -quiet -nobrowse -mountpoint old old.dmg
           cat > go.sh <<'X'
           A="$PWD/$1/Movie Date.app/Contents"; export APP="$A/MacOS" HELPER="$A/Resources/app" LABEL="$2" OUT="$3" SHOW=1
-          node test/bench.js run dl/clips
+          exec perl -e 'alarm shift; exec @ARGV' ${LIMIT:-3000} node test/bench.js run dl/clips # real Safari can hang for good
           X
           sudo safaridriver --enable
-          if [ "$MAC" = long ]; then # does the whole movie end up in memory?
-            export MINUTES=20 WATCH=60 TIMES=2 QUICK=1 ONLY=h264-aac
-            for B in webkit safari; do BROWSER=$B bash go.sh new "Mac, $B, 20 minutes" long-$B.json || true; node -e "for(const r of require('./long-$B.json').clips['h264-aac'].runs||[])console.log('|long $B', JSON.stringify(r))"; done; exit 0
+          apple() { # the same converter made for Apple chips, which the app doesn't have yet
+            curl -fsSL $FF/ffmpeg-darwin-arm64.gz | gunzip > ffmpeg-apple; chmod +x ffmpeg-apple; codesign -f -s - ffmpeg-apple
+            ONLY=h264-10bit FFMPEG=$PWD/ffmpeg-apple BROWSER=webkit bash go.sh new "Mac, webkit, converter for Apple chips" mac-apple.json || true
+            for f in "new/Movie Date.app/Contents/MacOS/ffmpeg" ./ffmpeg-apple; do for c in h264-10bit hevc-10bit; do echo "video chip: $f $c"; "$f" -hide_banner -benchmark -t 30 -i dl/clips/$c.mkv -map 0:v:0 -c:v h264_videotoolbox -b:v 8M -pix_fmt yuv420p -f null - 2>&1 | grep -E "bench: utime|rror" || true; done; done
+          }
+          [ "$(uname -m)" = arm64 ] && LIMIT=900 apple
+          if [ "$MAC" = long ]; then # does the whole movie end up in memory? The converter writes down how far it is every 5 seconds
+            export MINUTES=20 WATCH=60 TIMES=1 QUICK=1 ONLY=h264-aac LIMIT=900 REAL="$PWD/new/Movie Date.app/Contents/MacOS/ffmpeg" FFMPEG=$PWD/noted.sh
+            printf '#!/bin/bash\nexec "$REAL" -stats_period 5 -progress "$NOTES/$(date +%%H%%M%%S)-$$" "$@"\n' > noted.sh; chmod +x noted.sh
+            for B in webkit safari; do export NOTES=$PWD/notes-$B; mkdir $NOTES; BROWSER=$B bash go.sh new "Mac, $B, 20 minutes" long-$B.json || true
+            for f in $NOTES/*; do echo "|made $B $(basename $f), seconds of film: $(grep out_time= $f | sed 's/.*=//;s/\..*//' | tr '\n' ' ')"; done; done; exit 0
           fi
           for n in $MAC; do V=new; L=""; B=$n; case $n in *-old) V=old; L=", version 3.0"; B=${n%-old}; export QUICK=1 ONLY=h264-aac,h264-eac3,h264-10bit;; *) unset QUICK ONLY;; esac
           BROWSER=$B bash go.sh $V "Mac, $B$L" mac-$n.json || true; done
-          if [ "$(uname -m)" = arm64 ]; then # the same converter made for Apple chips, which the app doesn't have yet
-            curl -fsSL $FF/ffmpeg-darwin-arm64.gz | gunzip > ffmpeg-apple; chmod +x ffmpeg-apple; codesign -f -s - ffmpeg-apple
-            unset QUICK; ONLY=h264-10bit FFMPEG=$PWD/ffmpeg-apple BROWSER=webkit bash go.sh new "Mac, webkit, converter for Apple chips" mac-apple.json || true
-            for f in "new/Movie Date.app/Contents/MacOS/ffmpeg" ./ffmpeg-apple; do for c in h264-10bit hevc-10bit; do echo "video chip: $f $c"; "$f" -hide_banner -benchmark -t 30 -i dl/clips/$c.mkv -map 0:v:0 -c:v h264_videotoolbox -b:v 8M -pix_fmt yuv420p -f null - 2>&1 | grep -E "bench: utime|rror" || true; done; done
-          fi
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "bench-${{ matrix.os }}", path: '*.json' }
