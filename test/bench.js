@@ -139,12 +139,28 @@ async function safari() {
   const d = spawn('safaridriver', ['-p', '8791'], { stdio: 'ignore' });
   process.on('exit', () => d.kill());
   const ask = async (to, x, method = 'POST') => {
-    const r = await fetch('http://127.0.0.1:8791' + to, { method, ...(x && { body: JSON.stringify(x) }) });
-    const { value } = await r.json();
+    // one connection for each question, as it drops those that stay open
+    const { value } = await new Promise((done, no) => {
+      const body = x ? JSON.stringify(x) : '',
+        headers = { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) };
+      http
+        .request({ host: '127.0.0.1', port: 8791, path: to, method, headers, agent: false }, r => {
+          let t = '';
+          r.on('data', d => (t += d)).on('end', () => {
+            try {
+              done(JSON.parse(t));
+            } catch {
+              no(Error('Safari answered: ' + t.slice(0, 200)));
+            }
+          });
+        })
+        .on('error', no)
+        .end(body);
+    });
     if (value?.error) throw Error(value.error + ': ' + value.message);
     return value;
   };
-  await nap(2000);
+  if (!(await until(() => ask('/status', null, 'GET'), 40))) throw Error('Safari’s remote control didn’t start');
   const s = await ask('/session', { capabilities: { alwaysMatch: { browserName: 'Safari' } } }),
     at = '/session/' + s.sessionId;
   console.log('Safari', s.capabilities.browserVersion);
